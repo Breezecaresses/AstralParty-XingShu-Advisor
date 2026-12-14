@@ -1,0 +1,42 @@
+# Build outputs & binaries (never commit game/plugin binaries or trained large weights)
+**/bin/
+**/obj/
+*.dll
+*.exe
+*.pdb
+*.mdb
+*.apk
+*.onnx
+*.pt
+*.pth
+*.npz
+
+# Local databases, logs, secrets, and raw datasets
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.jks
+*.password
+.env
+.env.*
+ml/data/raw_*
+ml/data/server_*
+ml/data/rep_*
+ml/data/decision_frames*.jsonl
+ml/data/models/
+
+# Python & IDE
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+.vscode/
+.idea/
+.vs/
+*.user
+*.suo
+.DS_Store
+Thumbs.db

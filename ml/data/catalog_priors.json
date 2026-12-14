@@ -1,0 +1,3903 @@
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2026-12-14T15:15:35Z",
+  "sourceApi": "https://astralparty-xingshu.lanxichaxu.cn/api/stats/matches?mode=pve&days=90",
+  "overview": {
+    "uniqueMatches": 39632,
+    "chipSamples": 47977,
+    "heroCount": 38,
+    "chipCount": 103,
+    "cardCount": 79
+  },
+  "heroes": {
+    "101": {
+      "heroId": 101,
+      "name": "帕露南",
+      "winRate": 0.969,
+      "pickRate": 0.0457,
+      "matches": 7183,
+      "avgDamage": 40.1,
+      "avgHealing": 13.5,
+      "avgTransfer": 44.9,
+      "archetypeMask": 200
+    },
+    "102": {
+      "heroId": 102,
+      "name": "芬妮",
+      "winRate": 0.956,
+      "pickRate": 0.0664,
+      "matches": 10432,
+      "avgDamage": 47.9,
+      "avgHealing": 14.2,
+      "avgTransfer": 24.1,
+      "archetypeMask": 138
+    },
+    "103": {
+      "heroId": 103,
+      "name": "阿兰娜",
+      "winRate": 0.942,
+      "pickRate": 0.006,
+      "matches": 943,
+      "avgDamage": 194.9,
+      "avgHealing": 9.8,
+      "avgTransfer": 9.7,
+      "archetypeMask": 163
+    },
+    "104": {
+      "heroId": 104,
+      "name": "小町",
+      "winRate": 0.947,
+      "pickRate": 0.0154,
+      "matches": 2421,
+      "avgDamage": 127.8,
+      "avgHealing": 17.5,
+      "avgTransfer": 10.4,
+      "archetypeMask": 165
+    },
+    "105": {
+      "heroId": 105,
+      "name": "派德曼",
+      "winRate": 0.906,
+      "pickRate": 0.0039,
+      "matches": 609,
+      "avgDamage": 178.8,
+      "avgHealing": 11.6,
+      "avgTransfer": 8.9,
+      "archetypeMask": 163
+    },
+    "106": {
+      "heroId": 106,
+      "name": "帕帕拉",
+      "winRate": 0.93,
+      "pickRate": 0.0028,
+      "matches": 442,
+      "avgDamage": 275.7,
+      "avgHealing": 108.5,
+      "avgTransfer": 10.1,
+      "archetypeMask": 131
+    },
+    "107": {
+      "heroId": 107,
+      "name": "恋",
+      "winRate": 0.966,
+      "pickRate": 0.0154,
+      "matches": 2418,
+      "avgDamage": 48.3,
+      "avgHealing": 10.7,
+      "avgTransfer": 20.0,
+      "archetypeMask": 138
+    },
+    "108": {
+      "heroId": 108,
+      "name": "米米",
+      "winRate": 0.941,
+      "pickRate": 0.0229,
+      "matches": 3596,
+      "avgDamage": 74.7,
+      "avgHealing": 25.5,
+      "avgTransfer": 19.7,
+      "archetypeMask": 139
+    },
+    "109": {
+      "heroId": 109,
+      "name": "Z3000",
+      "winRate": 0.945,
+      "pickRate": 0.0057,
+      "matches": 898,
+      "avgDamage": 223.5,
+      "avgHealing": 8.6,
+      "avgTransfer": 10.4,
+      "archetypeMask": 163
+    },
+    "110": {
+      "heroId": 110,
+      "name": "潘大猛",
+      "winRate": 0.955,
+      "pickRate": 0.0029,
+      "matches": 463,
+      "avgDamage": 67.8,
+      "avgHealing": 41.0,
+      "avgTransfer": 17.4,
+      "archetypeMask": 139
+    },
+    "111": {
+      "heroId": 111,
+      "name": "墨影",
+      "winRate": 0.96,
+      "pickRate": 0.0027,
+      "matches": 426,
+      "avgDamage": 152.0,
+      "avgHealing": 9.1,
+      "avgTransfer": 9.5,
+      "archetypeMask": 163
+    },
+    "112": {
+      "heroId": 112,
+      "name": "璐璐",
+      "winRate": 0.948,
+      "pickRate": 0.0181,
+      "matches": 2838,
+      "avgDamage": 75.2,
+      "avgHealing": 66.0,
+      "avgTransfer": 15.9,
+      "archetypeMask": 139
+    },
+    "113": {
+      "heroId": 113,
+      "name": "姬梦枫",
+      "winRate": 0.927,
+      "pickRate": 0.0066,
+      "matches": 1032,
+      "avgDamage": 211.7,
+      "avgHealing": 20.2,
+      "avgTransfer": 9.4,
+      "archetypeMask": 163
+    },
+    "114": {
+      "heroId": 114,
+      "name": "蓝海晴",
+      "winRate": 0.97,
+      "pickRate": 0.0439,
+      "matches": 6901,
+      "avgDamage": 40.8,
+      "avgHealing": 11.7,
+      "avgTransfer": 20.4,
+      "archetypeMask": 200
+    },
+    "115": {
+      "heroId": 115,
+      "name": "美咲",
+      "winRate": 0.931,
+      "pickRate": 0.0233,
+      "matches": 3665,
+      "avgDamage": 203.1,
+      "avgHealing": 10.7,
+      "avgTransfer": 7.6,
+      "archetypeMask": 163
+    },
+    "116": {
+      "heroId": 116,
+      "name": "娜蒂斯",
+      "winRate": 0.953,
+      "pickRate": 0.004,
+      "matches": 632,
+      "avgDamage": 137.0,
+      "avgHealing": 11.6,
+      "avgTransfer": 12.2,
+      "archetypeMask": 163
+    },
+    "117": {
+      "heroId": 117,
+      "name": "茉莉",
+      "winRate": 0.944,
+      "pickRate": 0.034,
+      "matches": 5337,
+      "avgDamage": 250.1,
+      "avgHealing": 10.9,
+      "avgTransfer": 14.7,
+      "archetypeMask": 195
+    },
+    "118": {
+      "heroId": 118,
+      "name": "阿尔",
+      "winRate": 0.969,
+      "pickRate": 0.0175,
+      "matches": 2754,
+      "avgDamage": 27.4,
+      "avgHealing": 6.8,
+      "avgTransfer": 16.5,
+      "archetypeMask": 136
+    },
+    "119": {
+      "heroId": 119,
+      "name": "星魅琉华",
+      "winRate": 0.963,
+      "pickRate": 0.0263,
+      "matches": 4125,
+      "avgDamage": 246.7,
+      "avgHealing": 7.4,
+      "avgTransfer": 15.4,
+      "archetypeMask": 225
+    },
+    "120": {
+      "heroId": 120,
+      "name": "南希露",
+      "winRate": 0.967,
+      "pickRate": 0.0334,
+      "matches": 5254,
+      "avgDamage": 235.3,
+      "avgHealing": 13.8,
+      "avgTransfer": 9.4,
+      "archetypeMask": 163
+    },
+    "121": {
+      "heroId": 121,
+      "name": "凛",
+      "winRate": 0.955,
+      "pickRate": 0.0137,
+      "matches": 2150,
+      "avgDamage": 144.6,
+      "avgHealing": 7.5,
+      "avgTransfer": 6.6,
+      "archetypeMask": 165
+    },
+    "122": {
+      "heroId": 122,
+      "name": "梅加斯",
+      "winRate": 0.977,
+      "pickRate": 0.0426,
+      "matches": 6700,
+      "avgDamage": 126.2,
+      "avgHealing": 4.8,
+      "avgTransfer": 10.2,
+      "archetypeMask": 175
+    },
+    "123": {
+      "heroId": 123,
+      "name": "姬梦朝",
+      "winRate": 0.948,
+      "pickRate": 0.0214,
+      "matches": 3369,
+      "avgDamage": 38.3,
+      "avgHealing": 50.4,
+      "avgTransfer": 14.3,
+      "archetypeMask": 131
+    },
+    "124": {
+      "heroId": 124,
+      "name": "照",
+      "winRate": 0.953,
+      "pickRate": 0.0226,
+      "matches": 3550,
+      "avgDamage": 134.0,
+      "avgHealing": 9.8,
+      "avgTransfer": 10.6,
+      "archetypeMask": 163
+    },
+    "125": {
+      "heroId": 125,
+      "name": "摩西",
+      "winRate": 0.956,
+      "pickRate": 0.0155,
+      "matches": 2428,
+      "avgDamage": 241.9,
+      "avgHealing": 13.4,
+      "avgTransfer": 9.8,
+      "archetypeMask": 163
+    },
+    "126": {
+      "heroId": 126,
+      "name": "真梦梓",
+      "winRate": 0.955,
+      "pickRate": 0.0216,
+      "matches": 3391,
+      "avgDamage": 172.1,
+      "avgHealing": 10.9,
+      "avgTransfer": 8.7,
+      "archetypeMask": 163
+    },
+    "127": {
+      "heroId": 127,
+      "name": "邦妮",
+      "winRate": 0.962,
+      "pickRate": 0.0404,
+      "matches": 6347,
+      "avgDamage": 207.0,
+      "avgHealing": 10.8,
+      "avgTransfer": 10.7,
+      "archetypeMask": 163
+    },
+    "128": {
+      "heroId": 128,
+      "name": "玲玲",
+      "winRate": 0.949,
+      "pickRate": 0.0132,
+      "matches": 2077,
+      "avgDamage": 180.9,
+      "avgHealing": 9.9,
+      "avgTransfer": 9.0,
+      "archetypeMask": 163
+    },
+    "129": {
+      "heroId": 129,
+      "name": "赛克斯",
+      "winRate": 0.97,
+      "pickRate": 0.0624,
+      "matches": 9809,
+      "avgDamage": 135.5,
+      "avgHealing": 6.9,
+      "avgTransfer": 12.0,
+      "archetypeMask": 147
+    },
+    "130": {
+      "heroId": 130,
+      "name": "苍鲤",
+      "winRate": 0.953,
+      "pickRate": 0.047,
+      "matches": 7387,
+      "avgDamage": 196.0,
+      "avgHealing": 13.9,
+      "avgTransfer": 9.6,
+      "archetypeMask": 163
+    },
+    "301": {
+      "heroId": 301,
+      "name": "超绝最可爱天使酱",
+      "winRate": 0.953,
+      "pickRate": 0.0083,
+      "matches": 1300,
+      "avgDamage": 34.9,
+      "avgHealing": 16.9,
+      "avgTransfer": 17.3,
+      "archetypeMask": 138
+    },
+    "302": {
+      "heroId": 302,
+      "name": "主播女孩",
+      "winRate": 0.951,
+      "pickRate": 0.0075,
+      "matches": 1176,
+      "avgDamage": 297.7,
+      "avgHealing": 29.7,
+      "avgTransfer": 14.5,
+      "archetypeMask": 163
+    },
+    "303": {
+      "heroId": 303,
+      "name": "吉尔·斯汀雷",
+      "winRate": 0.966,
+      "pickRate": 0.002,
+      "matches": 321,
+      "avgDamage": 32.7,
+      "avgHealing": 19.5,
+      "avgTransfer": 20.3,
+      "archetypeMask": 138
+    },
+    "304": {
+      "heroId": 304,
+      "name": "多萝西·海兹",
+      "winRate": 0.977,
+      "pickRate": 0.0036,
+      "matches": 564,
+      "avgDamage": 227.7,
+      "avgHealing": 68.5,
+      "avgTransfer": 10.5,
+      "archetypeMask": 131
+    },
+    "305": {
+      "heroId": 305,
+      "name": "远野汉娜",
+      "winRate": 0.959,
+      "pickRate": 0.0418,
+      "matches": 6573,
+      "avgDamage": 44.6,
+      "avgHealing": 12.2,
+      "avgTransfer": 42.2,
+      "archetypeMask": 200
+    },
+    "306": {
+      "heroId": 306,
+      "name": "橘雪莉",
+      "winRate": 0.957,
+      "pickRate": 0.0476,
+      "matches": 7474,
+      "avgDamage": 246.1,
+      "avgHealing": 11.7,
+      "avgTransfer": 11.1,
+      "archetypeMask": 163
+    },
+    "307": {
+      "heroId": 307,
+      "name": "二阶堂希罗",
+      "winRate": 0.962,
+      "pickRate": 0.0911,
+      "matches": 14320,
+      "avgDamage": 264.2,
+      "avgHealing": 7.8,
+      "avgTransfer": 10.4,
+      "archetypeMask": 163
+    },
+    "308": {
+      "heroId": 308,
+      "name": "樱羽艾玛",
+      "winRate": 0.969,
+      "pickRate": 0.1007,
+      "matches": 15825,
+      "avgDamage": 59.6,
+      "avgHealing": 17.4,
+      "avgTransfer": 17.0,
+      "archetypeMask": 140
+    }
+  },
+  "chips": {
+    "50001": {
+      "chipId": 50001,
+      "name": "拳击手套-初级",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "攻击力+1。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50002": {
+      "chipId": 50002,
+      "name": "拳击手套-中级",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "攻击力+2。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.147,
+      "globalCount": 7055
+    },
+    "50003": {
+      "chipId": 50003,
+      "name": "拳击手套-高级",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "攻击力+5。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.237,
+      "globalCount": 11361
+    },
+    "50004": {
+      "chipId": 50004,
+      "name": "速度轮滑-初级",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "移动速度+1。",
+      "archetypeMask": 64,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50005": {
+      "chipId": 50005,
+      "name": "速度轮滑-中级",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "移动速度+2。",
+      "archetypeMask": 64,
+      "globalPickRate": 0.163,
+      "globalCount": 7816
+    },
+    "50006": {
+      "chipId": 50006,
+      "name": "速度轮滑-高级",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "移动速度+4。",
+      "archetypeMask": 64,
+      "globalPickRate": 0.157,
+      "globalCount": 7545
+    },
+    "50007": {
+      "chipId": 50007,
+      "name": "夹心饼干-一般",
+      "quality": 1,
+      "tag": "Defense",
+      "desc": "生命值上限+2。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50008": {
+      "chipId": 50008,
+      "name": "夹心饼干-可口",
+      "quality": 2,
+      "tag": "Defense",
+      "desc": "生命值上限+3。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50009": {
+      "chipId": 50009,
+      "name": "夹心饼干-美味",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "生命值上限+3，自身每有2点额外生命值上限，攻击力+1。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.134,
+      "globalCount": 6439
+    },
+    "50010": {
+      "chipId": 50010,
+      "name": "美工刀-初级",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "生命值为满时，攻击力+2，且攻击时额外上升[图标]层数的攻击力。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.224,
+      "globalCount": 10750
+    },
+    "50011": {
+      "chipId": 50011,
+      "name": "美工刀-锋利",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "生命值为满时，攻击力+4，且攻击时额外上升[图标]层数的攻击力。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.207,
+      "globalCount": 9919
+    },
+    "50013": {
+      "chipId": 50013,
+      "name": "手电筒-强光",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "攻击怪物时，每4层[图标]，使自身攻击力+1。击中怪物后，获得1[图标]。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50015": {
+      "chipId": 50015,
+      "name": "银行卡-余额少",
+      "quality": 1,
+      "tag": "Support",
+      "desc": "获得4[图标]。",
+      "archetypeMask": 136,
+      "globalPickRate": 0.104,
+      "globalCount": 5003
+    },
+    "50016": {
+      "chipId": 50016,
+      "name": "银行卡-余额多",
+      "quality": 2,
+      "tag": "Support",
+      "desc": "获得7[图标]。",
+      "archetypeMask": 136,
+      "globalPickRate": 0.184,
+      "globalCount": 8849
+    },
+    "50017": {
+      "chipId": 50017,
+      "name": "银行卡-用不完",
+      "quality": 3,
+      "tag": "Support",
+      "desc": "获得3[图标]，所有角色轮次奖励星币+3。",
+      "archetypeMask": 136,
+      "globalPickRate": 0.099,
+      "globalCount": 4750
+    },
+    "50018": {
+      "chipId": 50018,
+      "name": "摩托头盔-一般",
+      "quality": 1,
+      "tag": "Defense",
+      "desc": "防御力+1。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50019": {
+      "chipId": 50019,
+      "name": "摩托头盔-中级",
+      "quality": 2,
+      "tag": "Defense",
+      "desc": "防御力+2。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50020": {
+      "chipId": 50020,
+      "name": "摩托头盔-高级",
+      "quality": 3,
+      "tag": "Defense",
+      "desc": "防御力+3。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50021": {
+      "chipId": 50021,
+      "name": "医疗箱-紧急治疗",
+      "quality": 1,
+      "tag": "Defense",
+      "desc": "回合开始时，获得1层[图标]。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50022": {
+      "chipId": 50022,
+      "name": "医疗箱-完备治疗",
+      "quality": 3,
+      "tag": "Defense",
+      "desc": "回合开始时，获得3层[图标]。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.158,
+      "globalCount": 7562
+    },
+    "50024": {
+      "chipId": 50024,
+      "name": "肾上腺素-高效",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "当前生命值不超过生命值上限的50%时，攻击力+8，且无法被反击。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.101,
+      "globalCount": 4835
+    },
+    "50025": {
+      "chipId": 50025,
+      "name": "额外电池",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "主动技能冷却缩减1。",
+      "archetypeMask": 16,
+      "globalPickRate": 0.245,
+      "globalCount": 11759
+    },
+    "50026": {
+      "chipId": 50026,
+      "name": "会员推荐信",
+      "quality": 1,
+      "tag": "Card",
+      "desc": "轮次奖励卡牌+1，商店卡牌的售价-1。",
+      "archetypeMask": 12,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50027": {
+      "chipId": 50027,
+      "name": "维生素药丸",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "每获得一张卡牌，获得1层[图标]。",
+      "archetypeMask": 4,
+      "globalPickRate": 0.079,
+      "globalCount": 3810
+    },
+    "50028": {
+      "chipId": 50028,
+      "name": "大背包",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "出牌数+1。",
+      "archetypeMask": 4,
+      "globalPickRate": 0.094,
+      "globalCount": 4513
+    },
+    "50029": {
+      "chipId": 50029,
+      "name": "魔法秘典",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "每使用3张效果牌，复制最后使用的那张效果牌并加入手牌。",
+      "archetypeMask": 4,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50030": {
+      "chipId": 50030,
+      "name": "手持风扇-小",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "使用主动技能后，对6格内的怪物施加1层[图标]。",
+      "archetypeMask": 16,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50031": {
+      "chipId": 50031,
+      "name": "智能手表",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "回合结束时，如果自己手牌少于5张，获得1张卡牌。",
+      "archetypeMask": 4,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50032": {
+      "chipId": 50032,
+      "name": "标记喷罐",
+      "quality": 1,
+      "tag": "Card",
+      "desc": "使用效果牌对怪物造成伤害后，对目标施加1层[图标]。",
+      "archetypeMask": 36,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50033": {
+      "chipId": 50033,
+      "name": "可口糖果",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "打出手牌后，获得1层[图标]。 打出手牌后，如果生命值为满，本回合出牌数+1（每回合最多触发1次）。",
+      "archetypeMask": 6,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50034": {
+      "chipId": 50034,
+      "name": "大碗炖肉",
+      "quality": 3,
+      "tag": "Defense",
+      "desc": "回合开始时，5格内的所有角色获得1层[图标]并恢复1点生命值。",
+      "archetypeMask": 130,
+      "globalPickRate": 0.113,
+      "globalCount": 5443
+    },
+    "50035": {
+      "chipId": 50035,
+      "name": "小猪存钱罐",
+      "quality": 1,
+      "tag": "Card",
+      "desc": "每使用2张效果牌，获得3星币。",
+      "archetypeMask": 12,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50036": {
+      "chipId": 50036,
+      "name": "“8面”骰子",
+      "quality": 1,
+      "tag": "Support",
+      "desc": "自身移动的最终点数为8时，获得8星币。每有8点累计移动点数，获得1[图标]。",
+      "archetypeMask": 200,
+      "globalPickRate": 0.117,
+      "globalCount": 5600
+    },
+    "50037": {
+      "chipId": 50037,
+      "name": "诅咒之剑",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "你将一直受【青之诅咒】纠缠。每击倒一个怪物，攻击力永久+1。",
+      "archetypeMask": 513,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50038": {
+      "chipId": 50038,
+      "name": "复仇之戟",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "拥有【青之诅咒】时:攻击力+5。拥有【赤红之毒】时:防御力+5。",
+      "archetypeMask": 515,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50039": {
+      "chipId": 50039,
+      "name": "贯穿之铳",
+      "quality": 3,
+      "tag": "Card",
+      "desc": "效果牌额外附加目标防御力的伤害。",
+      "archetypeMask": 6,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50040": {
+      "chipId": 50040,
+      "name": "缓冲盾牌",
+      "quality": 1,
+      "tag": "Defense",
+      "desc": "被攻击时，获得2层[图标]与3星币。",
+      "archetypeMask": 11,
+      "globalPickRate": 0.218,
+      "globalCount": 10473
+    },
+    "50041": {
+      "chipId": 50041,
+      "name": "友情徽章",
+      "quality": 2,
+      "tag": "Defense",
+      "desc": "转账或治疗友方角色时，自身与目标同时获得2层[图标]。",
+      "archetypeMask": 130,
+      "globalPickRate": 0.162,
+      "globalCount": 7795
+    },
+    "50042": {
+      "chipId": 50042,
+      "name": "ATM机",
+      "quality": 1,
+      "tag": "Support",
+      "desc": "转账时，自身与目标同时获得1[图标]与1星币。",
+      "archetypeMask": 136,
+      "globalPickRate": 0.103,
+      "globalCount": 4927
+    },
+    "50043": {
+      "chipId": 50043,
+      "name": "星币锤",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "获得5[图标]。攻击时，如果当前持有星币大于20，则额外增加当前持有星币30%的攻击力，随后消耗6星币。",
+      "archetypeMask": 9,
+      "globalPickRate": 0.133,
+      "globalCount": 6392
+    },
+    "50044": {
+      "chipId": 50044,
+      "name": "鹰眼瞄具",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "攻击时先施加1层[图标]，本次攻击增加目标[图标]层数2倍的攻击力。",
+      "archetypeMask": 33,
+      "globalPickRate": 0.188,
+      "globalCount": 9014
+    },
+    "50045": {
+      "chipId": 50045,
+      "name": "忍术飞镖",
+      "quality": 3,
+      "tag": "Card",
+      "desc": "出牌数+1。对怪物使用伤害效果牌时，使怪物额外受到[图标]层数的伤害。",
+      "archetypeMask": 36,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50046": {
+      "chipId": 50046,
+      "name": "标靶",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "攻击力+1。回合开始时，对4格内最近的怪物施加1层[图标]。",
+      "archetypeMask": 33,
+      "globalPickRate": 0.149,
+      "globalCount": 7166
+    },
+    "50047": {
+      "chipId": 50047,
+      "name": "魔法箭袋",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "每回合一次，对拥有【标记】的怪物使用效果牌时，施加1层[图标]，复制使用的效果牌并返回手牌。",
+      "archetypeMask": 36,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50048": {
+      "chipId": 50048,
+      "name": "手持风扇-大",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "使用主动技能后，获得1张卡牌，并对6格范围内的怪物施加1层[图标]。",
+      "archetypeMask": 20,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50049": {
+      "chipId": 50049,
+      "name": "佐茶蛋糕",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "攻击力+1。攻击茶壶时，攻击力+1，防御力+1，持续1轮。",
+      "archetypeMask": 7,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50050": {
+      "chipId": 50050,
+      "name": "古老法杖",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "效果牌射程+3，出牌数+1。",
+      "archetypeMask": 4,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50051": {
+      "chipId": 50051,
+      "name": "精品剑盾",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "攻击力+4，拥有【问题学生】时，防御力+4。",
+      "archetypeMask": 515,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50052": {
+      "chipId": 50052,
+      "name": "普通瞄具",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "攻击力+2，攻击时施加1层[图标]。",
+      "archetypeMask": 33,
+      "globalPickRate": 0.226,
+      "globalCount": 10853
+    },
+    "50053": {
+      "chipId": 50053,
+      "name": "大铁锚",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "受到伤害时，攻击力+1。回合开始时，失去1点攻击加成。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50054": {
+      "chipId": 50054,
+      "name": "梦想号模型",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "移动速度+2。每有15点累计移动点数，主动技能冷却时间-1。",
+      "archetypeMask": 80,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50055": {
+      "chipId": 50055,
+      "name": "三叉戟",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "使用主动技能时，使一名未被强化的友方角色攻击力+1，防御力+1。",
+      "archetypeMask": 147,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50056": {
+      "chipId": 50056,
+      "name": "惊涛御守",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "使用效果牌时，受到1点伤害。获得卡牌时，回复1点生命值。",
+      "archetypeMask": 6,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50057": {
+      "chipId": 50057,
+      "name": "迷幻海鲜汤",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "你的战斗骰点只会是1或者6点。",
+      "archetypeMask": 0,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50058": {
+      "chipId": 50058,
+      "name": "无限之蛇",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "回合开始时，获得卡牌直至手牌达到8张。出牌数+1。",
+      "archetypeMask": 4,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50059": {
+      "chipId": 50059,
+      "name": "交错双鲤",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "攻击骰点只会是6点，且无法被反击。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50060": {
+      "chipId": 50060,
+      "name": "小蛇玩偶",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "受到伤害后，使自身受到伤害-2、攻击力+2，持续1回合。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50061": {
+      "chipId": 50061,
+      "name": "小鲤鱼玩偶",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "使用主动技能后，获得1层【反击】。反击时，攻击力、防御力永久+1。",
+      "archetypeMask": 19,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50062": {
+      "chipId": 50062,
+      "name": "计时器",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "获得【改造】时，额外获得1层。每2层【改造】，使自身攻击力+1。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50063": {
+      "chipId": 50063,
+      "name": "重生人偶",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "被击倒后，进度不变，攻击力、防御力、生命值上限永久+1。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50064": {
+      "chipId": 50064,
+      "name": "糖果会员证",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "怪奇糖果机售价下降为3星币。使用糖果卡牌时，主动技能冷却时间-1。",
+      "archetypeMask": 28,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50065": {
+      "chipId": 50065,
+      "name": "优雅之羽",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "闪避成功时，攻击力+1，最多叠加4层。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50066": {
+      "chipId": 50066,
+      "name": "探天卫星",
+      "quality": 3,
+      "tag": "Card",
+      "desc": "所有效果牌的射程+3。回合结束时，如果自身手牌数少于6张，则获得1张轨道炮。",
+      "archetypeMask": 4,
+      "globalPickRate": 0.081,
+      "globalCount": 3884
+    },
+    "50067": {
+      "chipId": 50067,
+      "name": "飞羽手环",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "使用主动技能后，获得1张【彩羽】。 每使用3张【彩羽】后，获得1个筹码。",
+      "archetypeMask": 16,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50068": {
+      "chipId": 50068,
+      "name": "鸳鸯玉佩",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "拥有【鸳鸯连理】时，移动速度+2 。 解除【鸳鸯连理】时，攻击力、防御力永久+1。",
+      "archetypeMask": 67,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50069": {
+      "chipId": 50069,
+      "name": "孔雀扇",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "攻击命中后，自身获得2层【温焰】。 被挑战时，消耗3层【温焰】，获得1层【反击】并恢复3点生命。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50070": {
+      "chipId": 50070,
+      "name": "大铜锣",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "使用主动技能后，4格内的所有角色攻击力+1、受到伤害-1，持续1轮。",
+      "archetypeMask": 147,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50071": {
+      "chipId": 50071,
+      "name": "节日红包",
+      "quality": 3,
+      "tag": "Support",
+      "desc": "使用高升炮后，出牌数+1。转账后获得1张高升炮。每使用3张高升炮，所有角色随机获得最多3种新春祝福。",
+      "archetypeMask": 132,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50072": {
+      "chipId": 50072,
+      "name": "电击枪",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "击倒精英单位后，获得1层【心智】。 【心智】层数大于等于3时，攻击力+2，防御力+2。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50073": {
+      "chipId": 50073,
+      "name": "运动手环",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "攻击力+1，攻击时，如果防御方的移动速度受到影响，攻击力额外+4。",
+      "archetypeMask": 65,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50074": {
+      "chipId": 50074,
+      "name": "时间怀表",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "被击倒后的下一轮开始时，立即复活。该轮怪物行动时，全体怪物被时间静止。随后本筹码变为时间怀表(破碎)。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50075": {
+      "chipId": 50075,
+      "name": "自适应核心",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "心智小于等于3时，受到伤害-1。 心智大于等于3时，攻击力+2。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50076": {
+      "chipId": 50076,
+      "name": "娱乐终端",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "攻击力+4，防御力+4。 回合结束时，心智层数-1。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50077": {
+      "chipId": 50077,
+      "name": "原初意识",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "心智增加时，生命值上限永久+1。 心智减少时，攻击力永久+1。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50078": {
+      "chipId": 50078,
+      "name": "紫色飞星",
+      "quality": 2,
+      "tag": "Support",
+      "desc": "放过怪物后，对目标造成1点伤害并获得1[图标]。",
+      "archetypeMask": 128,
+      "globalPickRate": 0.134,
+      "globalCount": 6428
+    },
+    "50079": {
+      "chipId": 50079,
+      "name": "金色飞星",
+      "quality": 3,
+      "tag": "Support",
+      "desc": "放过怪物后，对目标造成2点伤害并获得1[图标]，如果目标是首领，使目标额外受到[图标]层数的伤害。",
+      "archetypeMask": 128,
+      "globalPickRate": 0.112,
+      "globalCount": 5378
+    },
+    "50080": {
+      "chipId": 50080,
+      "name": "时间怀表(破碎)",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "它好像已经失去原本的功能，且看起来像是无法修复了。",
+      "archetypeMask": 0,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50081": {
+      "chipId": 50081,
+      "name": "书签",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "效果牌伤害+2。",
+      "archetypeMask": 5,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50082": {
+      "chipId": 50082,
+      "name": "磨刀石",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "当前生命值不超过生命值上限的50%时，攻击力+4，受到伤害-1。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50083": {
+      "chipId": 50083,
+      "name": "循环往复",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "获得3次强化筹码重选次数，3回合后选择并获得1个强化筹码。",
+      "archetypeMask": 0,
+      "globalPickRate": 0.174,
+      "globalCount": 8348
+    },
+    "50084": {
+      "chipId": 50084,
+      "name": "能量回收",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "每累计5点移动点数，获得2层[图标]。[图标]层数大于5时，移动速度+1。",
+      "archetypeMask": 64,
+      "globalPickRate": 0.096,
+      "globalCount": 4625
+    },
+    "50085": {
+      "chipId": 50085,
+      "name": "电流剑",
+      "quality": 1,
+      "tag": "Attack",
+      "desc": "攻击命中后，获得2层[图标]，[图标]层数大于7时，攻击力+2。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.139,
+      "globalCount": 6670
+    },
+    "50086": {
+      "chipId": 50086,
+      "name": "安全气囊",
+      "quality": 2,
+      "tag": "Defense",
+      "desc": "若受到超过当前生命值的伤害，消耗6层[图标]：使得本次伤害变为0。 受到伤害后获得1[图标]。",
+      "archetypeMask": 2,
+      "globalPickRate": 0.107,
+      "globalCount": 5122
+    },
+    "50087": {
+      "chipId": 50087,
+      "name": "电击手套",
+      "quality": 2,
+      "tag": "Card",
+      "desc": "使用技能后，对自身3格范围内的所有怪物造成2点伤害，每击中1个怪物，使自身攻击力+2，持续1轮，并获得1层[图标]。",
+      "archetypeMask": 21,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50088": {
+      "chipId": 50088,
+      "name": "跃迁引擎",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "停留在怪物突击门或疾行时，获得3[图标]，并使得下次移动速度+2。",
+      "archetypeMask": 64,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50089": {
+      "chipId": 50089,
+      "name": "电流核心",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "使用技能后，本回合出牌数+1，消耗5层[图标]：主动技能冷却时间-1。",
+      "archetypeMask": 20,
+      "globalPickRate": 0.08,
+      "globalCount": 3852
+    },
+    "50090": {
+      "chipId": 50090,
+      "name": "永动机",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "移动速度+2。 回合开始时，如果自身的[图标]层数低于6，则使[图标]层数变为6。",
+      "archetypeMask": 64,
+      "globalPickRate": 0.129,
+      "globalCount": 6183
+    },
+    "50091": {
+      "chipId": 50091,
+      "name": "电磁炮",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "攻击力+2。 挑战怪物后，消耗4层[图标]：对目标所在地块的所有怪物造成当前攻击力50%的伤害。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.137,
+      "globalCount": 6555
+    },
+    "50092": {
+      "chipId": 50092,
+      "name": "放大镜",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "每拥有1层【罪证】，攻击力+1、防御力+1，最高叠加4层。",
+      "archetypeMask": 515,
+      "globalPickRate": 0.153,
+      "globalCount": 7347
+    },
+    "50093": {
+      "chipId": 50093,
+      "name": "汉娜人偶",
+      "quality": 2,
+      "tag": "Support",
+      "desc": "转账后，获得1层【罪证】。 回合结束时，获得自身【罪证】层数*2的星币。",
+      "archetypeMask": 648,
+      "globalPickRate": 0.096,
+      "globalCount": 4630
+    },
+    "50094": {
+      "chipId": 50094,
+      "name": "采集篮",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "使用建筑牌后，获得1张随机卡牌与3星币。",
+      "archetypeMask": 268,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50095": {
+      "chipId": 50095,
+      "name": "妖精之翼",
+      "quality": 2,
+      "tag": "Generic",
+      "desc": "场上每存在2个植物类建筑，移动速度+1（最多+4）。",
+      "archetypeMask": 320,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50096": {
+      "chipId": 50096,
+      "name": "完美的树枝",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "回合开始时，获得1层【超强精力】（每层使自身攻击力+2，被挑战后失去1层）。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50097": {
+      "chipId": 50097,
+      "name": "未解的形态",
+      "quality": 1,
+      "tag": "Generic",
+      "desc": "移动速度+1。轮次结束时，如果已收集3个线索，与友方竞争选择此筹码转变方向。",
+      "archetypeMask": 448,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50098": {
+      "chipId": 50098,
+      "name": "魔法扫帚",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "移动速度+2。每累计转账2次，移动速度额外+1。",
+      "archetypeMask": 192,
+      "globalPickRate": 0.133,
+      "globalCount": 6409
+    },
+    "50099": {
+      "chipId": 50099,
+      "name": "小白鸟",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "每次自身发起的挑战结束后，攻击力永久+1。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.133,
+      "globalCount": 6407
+    },
+    "50100": {
+      "chipId": 50100,
+      "name": "仪礼剑",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "造成伤害+1。被击倒后造成伤害额外永久+1。",
+      "archetypeMask": 1,
+      "globalPickRate": 0.133,
+      "globalCount": 6390
+    },
+    "50101": {
+      "chipId": 50101,
+      "name": "花型头饰",
+      "quality": 3,
+      "tag": "Generic",
+      "desc": "出牌数+1。回合开始时，使手牌数最少的所有友方角色获得1张随机卡牌。",
+      "archetypeMask": 132,
+      "globalPickRate": 0.134,
+      "globalCount": 6414
+    },
+    "50102": {
+      "chipId": 50102,
+      "name": "甜点旗帜",
+      "quality": 3,
+      "tag": "Card",
+      "desc": "回合开始获得1张巧克力蛋糕。 使用巧克力蛋糕后，本回合出牌数+2、造成伤害+1。",
+      "archetypeMask": 5,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50103": {
+      "chipId": 50103,
+      "name": "剑盾挂坠",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "每轮第一次被挑战后，立即反击对方 攻击力+1，防御力+1",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50012": {
+      "chipId": 50012,
+      "name": "手电筒-一般",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "击倒怪物时，恢复2Hp。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50014": {
+      "chipId": 50014,
+      "name": "手电筒-爆闪",
+      "quality": 2,
+      "tag": "Attack",
+      "desc": "攻击怪物时，获得1星币。每3层，使自身攻击力+1。",
+      "archetypeMask": 9,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    },
+    "50023": {
+      "chipId": 50023,
+      "name": "肾上腺素-一般",
+      "quality": 3,
+      "tag": "Attack",
+      "desc": "当前生命值不超过生命值上限的50%时，攻击力+3，且无法被反击。",
+      "archetypeMask": 3,
+      "globalPickRate": 0.0,
+      "globalCount": 0
+    }
+  },
+  "cards": {
+    "10001": {
+      "cardId": 10001,
+      "name": "攻击(中)",
+      "type": 1,
+      "cost": 1,
+      "role": 1,
+      "baseValue": 0.68,
+      "minBonus": 1,
+      "maxBonus": 3,
+      "desc": "战斗中攻击方可用 攻击力+1~3"
+    },
+    "10002": {
+      "cardId": 10002,
+      "name": "防御(中)",
+      "type": 2,
+      "cost": 1,
+      "role": 2,
+      "baseValue": 0.65,
+      "minBonus": 1,
+      "maxBonus": 3,
+      "desc": "战斗中防御方可用 防御力+1~3"
+    },
+    "10003": {
+      "cardId": 10003,
+      "name": "攻击(大)",
+      "type": 1,
+      "cost": 2,
+      "role": 1,
+      "baseValue": 0.8,
+      "minBonus": 2,
+      "maxBonus": 6,
+      "desc": "战斗中攻击方可用 攻击力+2~6"
+    },
+    "10004": {
+      "cardId": 10004,
+      "name": "防御(大)",
+      "type": 2,
+      "cost": 2,
+      "role": 2,
+      "baseValue": 0.78,
+      "minBonus": 2,
+      "maxBonus": 6,
+      "desc": "战斗中防御方可用 防御力+2~6"
+    },
+    "10005": {
+      "cardId": 10005,
+      "name": "攻击(特大)",
+      "type": 1,
+      "cost": 3,
+      "role": 1,
+      "baseValue": 0.8,
+      "minBonus": 3,
+      "maxBonus": 10,
+      "desc": "战斗中攻击方可用 攻击力+3~10"
+    },
+    "10006": {
+      "cardId": 10006,
+      "name": "防御(特大)",
+      "type": 2,
+      "cost": 3,
+      "role": 2,
+      "baseValue": 0.65,
+      "minBonus": 3,
+      "maxBonus": 10,
+      "desc": "战斗中防御方可用 防御力+3~10"
+    },
+    "10007": {
+      "cardId": 10007,
+      "name": "名刀：嘎呜切",
+      "type": 1,
+      "cost": 4,
+      "role": 1,
+      "baseValue": 0.68,
+      "minBonus": 4,
+      "maxBonus": 20,
+      "desc": "战斗中攻击方可用 攻击力+4~20"
+    },
+    "10008": {
+      "cardId": 10008,
+      "name": "暗影突袭",
+      "type": 1,
+      "cost": 2,
+      "role": 1,
+      "baseValue": 0.8,
+      "minBonus": 3,
+      "maxBonus": 3,
+      "desc": "战斗中攻击方可用 攻击力+3，本次攻击无法被反击"
+    },
+    "10009": {
+      "cardId": 10009,
+      "name": "蓄力",
+      "type": 1,
+      "cost": 5,
+      "role": 1,
+      "baseValue": 0.68,
+      "minBonus": 5,
+      "maxBonus": 5,
+      "desc": "攻击力+5，添加一张全力攻击到手牌中"
+    },
+    "10010": {
+      "cardId": 10010,
+      "name": "全力攻击",
+      "type": 1,
+      "cost": 3,
+      "role": 1,
+      "baseValue": 0.68,
+      "minBonus": 6,
+      "maxBonus": 6,
+      "desc": "攻击力+6，本次攻击的最终攻击力+50%"
+    },
+    "10011": {
+      "cardId": 10011,
+      "name": "毒牙",
+      "type": 1,
+      "cost": 2,
+      "role": 1,
+      "baseValue": 0.68,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "移除目标2层【金鳞】，本次攻击无法被反击"
+    },
+    "10012": {
+      "cardId": 10012,
+      "name": "撕咬",
+      "type": 1,
+      "cost": 2,
+      "role": 1,
+      "baseValue": 0.68,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "获得1层【觉醒】，本回合根据【觉醒】层数最多增加4点攻击力 本次攻击无法被反击"
+    },
+    "10013": {
+      "cardId": 10013,
+      "name": "龙之咆哮",
+      "type": 1,
+      "cost": 3,
+      "role": 1,
+      "baseValue": 0.8,
+      "minBonus": 3,
+      "maxBonus": 3,
+      "desc": "攻击力+3，本次攻击无法被反击，并使得目标防御力-3，移动速度-9，持续1回合"
+    },
+    "10014": {
+      "cardId": 10014,
+      "name": "闪避反击",
+      "type": 2,
+      "cost": 3,
+      "role": 2,
+      "baseValue": 0.65,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "闪避骰点+2，闪避成功后获得1层反击"
+    },
+    "20001": {
+      "cardId": 20001,
+      "name": "激光",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 6,
+      "maxBonus": 1,
+      "desc": "指定{range=6}格内的敌方角色，造成{damage=3}点伤害"
+    },
+    "20002": {
+      "cardId": 20002,
+      "name": "巧克力蛋糕",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": 2,
+      "maxBonus": 2,
+      "desc": "恢复自身2点生命值"
+    },
+    "20003": {
+      "cardId": 20003,
+      "name": "保护屏障",
+      "type": 4,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "被效果牌指定时可以使用，无效该效果"
+    },
+    "20004": {
+      "cardId": 20004,
+      "name": "钓鱼执法",
+      "type": 3,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 3,
+      "maxBonus": 1,
+      "desc": "指定{range=3}格内的地块放置， 停留的角色支付给放置者5星币"
+    },
+    "20005": {
+      "cardId": 20005,
+      "name": "遥控骰子",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.88,
+      "minBonus": 6,
+      "maxBonus": 6,
+      "desc": "在1-6中选择一个数字，作为下次移动的最终点数"
+    },
+    "20006": {
+      "cardId": 20006,
+      "name": "以毒攻毒",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": -2,
+      "maxBonus": 3,
+      "desc": "自身立刻失去2点生命 回合开始恢复3点生命值，持续2回合"
+    },
+    "20007": {
+      "cardId": 20007,
+      "name": "灵魂链接",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 2,
+      "maxBonus": 2,
+      "desc": "指定两个角色，其中一个角色受到伤害时另一个角色承受同等伤害，持续3轮"
+    },
+    "20008": {
+      "cardId": 20008,
+      "name": "狂暴",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 10,
+      "maxBonus": 1,
+      "desc": "指定{range=10}格内的角色使用，攻击力+3，受到伤害+1，持续2回合"
+    },
+    "20009": {
+      "cardId": 20009,
+      "name": "自爆",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": -3,
+      "maxBonus": 5,
+      "desc": "对自身造成3点伤害，对5格内的敌对角色造成5点伤害"
+    },
+    "20010": {
+      "cardId": 20010,
+      "name": "路障",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 10,
+      "maxBonus": 1,
+      "desc": "指定{range=10}格内的地块放置，经过的角色会停止移动"
+    },
+    "20011": {
+      "cardId": 20011,
+      "name": "方向抉择",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "自由选择移动方向"
+    },
+    "20012": {
+      "cardId": 20012,
+      "name": "皮筋弹弓",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 10,
+      "maxBonus": 1,
+      "desc": "指定{range=10}格内的敌方角色，造成{damage=2}点伤害"
+    },
+    "20013": {
+      "cardId": 20013,
+      "name": "板砖",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 3,
+      "maxBonus": 1,
+      "desc": "指定{range=3}格内的敌方角色，造成{damage=5}点伤害"
+    },
+    "20014": {
+      "cardId": 20014,
+      "name": "汉堡",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": 4,
+      "maxBonus": 4,
+      "desc": "恢复自身4点生命值"
+    },
+    "20015": {
+      "cardId": 20015,
+      "name": "以牙还牙",
+      "type": 4,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "被效果牌指定时可以使用，反弹该效果"
+    },
+    "20017": {
+      "cardId": 20017,
+      "name": "错误的目标",
+      "type": 4,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "被效果牌指定时可以使用，将效果随机转移给其他敌对角色"
+    },
+    "20018": {
+      "cardId": 20018,
+      "name": "爆破专家",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 3,
+      "maxBonus": 1,
+      "desc": "指定{range=3}格内的地块放置，停留的角色受到3点伤害"
+    },
+    "20019": {
+      "cardId": 20019,
+      "name": "过期便当",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 6,
+      "maxBonus": 1,
+      "desc": "指定{range=6}格内的角色，造成2点伤害。目标回合开始时，受到2点伤害，持续2回合 效果移除后在目标所在的地块放置陷阱，停留时造成3点伤害"
+    },
+    "20020": {
+      "cardId": 20020,
+      "name": "丧心病狂",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 5,
+      "maxBonus": 5,
+      "desc": "自身攻击力+5，持续1次攻击 下次战斗时敌方角色无法选择闪避，如果没有击倒敌方角色，则自己被击倒"
+    },
+    "20021": {
+      "cardId": 20021,
+      "name": "传递炸弹",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 2006,
+      "maxBonus": 2006,
+      "desc": "给下一位角色放置炸弹，回合开始时进行判定。 1点：受到99点伤害 2-6点：传递给下一位角色"
+    },
+    "20022": {
+      "cardId": 20022,
+      "name": "抢夺",
+      "type": 3,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 5,
+      "maxBonus": 5,
+      "desc": "指定一名敌方角色，夺取5星币"
+    },
+    "20023": {
+      "cardId": 20023,
+      "name": "拾荒",
+      "type": 3,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 3,
+      "maxBonus": 3,
+      "desc": "捡起3格内地块上掉落的星币"
+    },
+    "20024": {
+      "cardId": 20024,
+      "name": "随机传送门",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.88,
+      "minBonus": 3,
+      "maxBonus": 3,
+      "desc": "传送到随机【传送】地块上"
+    },
+    "20025": {
+      "cardId": 20025,
+      "name": "雪球攻击",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 9,
+      "maxBonus": 1,
+      "desc": "指定{range=9}格内的一个敌方角色，造成{damage=1}点伤害，且目标移动速度-4，持续1回合"
+    },
+    "20026": {
+      "cardId": 20026,
+      "name": "定向加速",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 3,
+      "maxBonus": 3,
+      "desc": "自由选择移动方向。移动速度+3，持续1轮"
+    },
+    "20027": {
+      "cardId": 20027,
+      "name": "符卡-福",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": 2,
+      "maxBonus": 1,
+      "desc": "指定一个友方角色，恢复2点生命值 本回合自身出牌数+1"
+    },
+    "20028": {
+      "cardId": 20028,
+      "name": "符卡-祸",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 10,
+      "maxBonus": 1,
+      "desc": "指定{range=10}格内的一个敌方角色，造成{damage=1}点伤害，回合结束时，如果在手牌中，使自身受到1点伤害"
+    },
+    "20029": {
+      "cardId": 20029,
+      "name": "符卡-祸",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 10,
+      "maxBonus": 1,
+      "desc": "指定{range=10}格内的一个怪物，造成{damage=1}点伤害，回合结束时，如果在手牌中，使自身受到1点伤害"
+    },
+    "20030": {
+      "cardId": 20030,
+      "name": "活体书页",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 5,
+      "maxBonus": 1,
+      "desc": "指定{range=5}格内的一个敌方角色，造成{damage=2}点伤害，并施加1层【标记】。无法被反制牌反制"
+    },
+    "20031": {
+      "cardId": 20031,
+      "name": "活体书页",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 5,
+      "maxBonus": 1,
+      "desc": "指定{range=5}格内的一个怪物，造成{damage=2}点伤害，并施加1层【标记】。如果目标的【标记】层数大于等于3，本回合出牌数+1"
+    },
+    "20032": {
+      "cardId": 20032,
+      "name": "命运的指引",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 6,
+      "maxBonus": -1,
+      "desc": "在1-6中选择一个数字，作为下次移动的最终点数 主动技能冷却时间-1，本回合出牌数+1"
+    },
+    "20033": {
+      "cardId": 20033,
+      "name": "强化拒止",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 10,
+      "maxBonus": 1,
+      "desc": "指定{range=10}格内的地块放置，经过的角色会停止移动，该角色下次移动速度+2 本回合自身出牌数+1"
+    },
+    "21001": {
+      "cardId": 21001,
+      "name": "轨道炮",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.86,
+      "minBonus": 5,
+      "maxBonus": 1,
+      "desc": "指定{range=5}格内的一个怪物，造成{damage=6}点伤害"
+    },
+    "21002": {
+      "cardId": 21002,
+      "name": "你有我有",
+      "type": 3,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 1,
+      "maxBonus": 1,
+      "desc": "指定一个友方角色，自身和目标各获得1张卡牌"
+    },
+    "21003": {
+      "cardId": 21003,
+      "name": "加急加快",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "指定一个友方角色，目标移动时投掷2枚骰子，生效一次"
+    },
+    "21004": {
+      "cardId": 21004,
+      "name": "王之力",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": -4,
+      "maxBonus": 5,
+      "desc": "受到4点伤害，攻击力+5，持续3回合"
+    },
+    "21005": {
+      "cardId": 21005,
+      "name": "岿然不动",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 6,
+      "maxBonus": 6,
+      "desc": "防御力+6，持续2轮"
+    },
+    "21006": {
+      "cardId": 21006,
+      "name": "奢华大餐",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": 3,
+      "maxBonus": 3,
+      "desc": "指定一个友方角色，对目标及附近3格内的所有友方角色恢复3点生命值"
+    },
+    "21007": {
+      "cardId": 21007,
+      "name": "定向爆破",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.86,
+      "minBonus": 6,
+      "maxBonus": 2,
+      "desc": "指定{range=6}格内的一个怪物，对目标及附近2格内的所有怪物造成{damage=4}点伤害"
+    },
+    "21008": {
+      "cardId": 21008,
+      "name": "支援",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.88,
+      "minBonus": 0,
+      "maxBonus": 0,
+      "desc": "指定一个其他角色，传送到目标当前的位置，自由选择移动方向"
+    },
+    "21009": {
+      "cardId": 21009,
+      "name": "高升炮",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 10,
+      "maxBonus": 1,
+      "desc": "指定{range=10}格内的一个怪物，造成{damage=3}点伤害，移除目标[图标] [图标]且本轮目标无法反击"
+    },
+    "21010": {
+      "cardId": 21010,
+      "name": "是他干的",
+      "type": 8,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 1,
+      "maxBonus": -1,
+      "desc": "选择一个友方角色，造成1点伤害并施加【问题学生】，随后自身获得3星币。回合结束时如果本卡在手牌中，则自身受到1点伤害"
+    },
+    "21012": {
+      "cardId": 21012,
+      "name": "对怪激光",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 6,
+      "maxBonus": 1,
+      "desc": "指定{range=6}格内的一个怪物，造成{damage=3}点伤害"
+    },
+    "21013": {
+      "cardId": 21013,
+      "name": "对怪板砖",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.76,
+      "minBonus": 3,
+      "maxBonus": 1,
+      "desc": "指定{range=3}格内的一个怪物，造成{damage=5}点伤害"
+    },
+    "21014": {
+      "cardId": 21014,
+      "name": "支援口香糖",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": 2,
+      "maxBonus": 1,
+      "desc": "指定一个角色，恢复2点生命值，并移除【改造】 自身本回合出牌数+1"
+    },
+    "21015": {
+      "cardId": 21015,
+      "name": "能量补充棒",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 3,
+      "maxBonus": 2,
+      "desc": "指定一个拥有【改造】的角色，攻击力+3，移动速度+2，持续2回合。随后对目标施加2层【改造】"
+    },
+    "21016": {
+      "cardId": 21016,
+      "name": "大聪明软糖",
+      "type": 3,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 3,
+      "maxBonus": 3,
+      "desc": "指定一个角色获得3张卡牌，并移除【改造】"
+    },
+    "21017": {
+      "cardId": 21017,
+      "name": "古怪的附灵物",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 21018,
+      "maxBonus": 21019,
+      "desc": "抉择： 释放青魂；释放赤魂"
+    },
+    "21018": {
+      "cardId": 21018,
+      "name": "释放青魂",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": -3,
+      "maxBonus": -3,
+      "desc": "指定一个怪物对自身发起攻击，随后对该怪物进行反击。本次交战中，怪物攻击力-3，防御力-3"
+    },
+    "21019": {
+      "cardId": 21019,
+      "name": "释放赤魂",
+      "type": 3,
+      "cost": 0,
+      "role": 3,
+      "baseValue": 0.86,
+      "minBonus": -1,
+      "maxBonus": -3,
+      "desc": "受到1点伤害，指定{range=6}格内的一个怪物，造成{damage=3}点伤害。 移除自身的【青之诅咒】与【赤红之毒】，每移除一个，额外造成一次伤害"
+    },
+    "21020": {
+      "cardId": 21020,
+      "name": "彩羽",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.88,
+      "minBonus": 5,
+      "maxBonus": 3,
+      "desc": "传送到5格内的地块，并恢复自身3点生命值"
+    },
+    "21021": {
+      "cardId": 21021,
+      "name": "振作起来",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 1,
+      "maxBonus": 1050,
+      "desc": "来自大家的鼓励！"
+    },
+    "21022": {
+      "cardId": 21022,
+      "name": "灰烬之羽",
+      "type": 8,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 10490101,
+      "maxBonus": 1,
+      "desc": "不能被使用。回合开始时，获得1层【温焰】 移除{stack=4}层【温焰】：此卡转变为【彩羽】"
+    },
+    "21023": {
+      "cardId": 21023,
+      "name": "吉星高照",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": 8,
+      "maxBonus": 888,
+      "desc": "本回合出牌数+8，获得888星币、88层星光，攻击力永久+8。所有角色回复88点生命值。"
+    },
+    "21024": {
+      "cardId": 21024,
+      "name": "人机交融",
+      "type": 3,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 1,
+      "maxBonus": 1,
+      "desc": "指定一个角色，使目标获得1层【心智】 自身本回合出牌数+1"
+    },
+    "21025": {
+      "cardId": 21025,
+      "name": "罪证嫌疑",
+      "type": 8,
+      "cost": 0,
+      "role": 6,
+      "baseValue": 0.72,
+      "minBonus": 21025,
+      "maxBonus": 1,
+      "desc": "指定一个友方角色，使目标获得1张【罪证嫌疑】 回合结束时，如果在手牌中，消耗本卡牌，使自身获得1层【罪证】"
+    },
+    "21026": {
+      "cardId": 21026,
+      "name": "疾行菇",
+      "type": 9,
+      "cost": 0,
+      "role": 7,
+      "baseValue": 0.66,
+      "minBonus": 1,
+      "maxBonus": 30001,
+      "desc": "指定一个可放置建筑的地块，将地块变更为疾行格，放置建筑疾行菇 本回合出牌数+1"
+    },
+    "21027": {
+      "cardId": 21027,
+      "name": "仙品杨桃",
+      "type": 9,
+      "cost": 0,
+      "role": 7,
+      "baseValue": 0.66,
+      "minBonus": 1,
+      "maxBonus": 30002,
+      "desc": "指定一个可放置建筑的地块，将地块变更为保障点，放置建筑仙品杨桃 本回合出牌数+1"
+    },
+    "21028": {
+      "cardId": 21028,
+      "name": "芳香蜜桃",
+      "type": 9,
+      "cost": 0,
+      "role": 7,
+      "baseValue": 0.66,
+      "minBonus": 1,
+      "maxBonus": 30003,
+      "desc": "指定一个可放置建筑的地块，放置建筑芳香蜜桃 本回合出牌数+1"
+    },
+    "21029": {
+      "cardId": 21029,
+      "name": "招财树",
+      "type": 9,
+      "cost": 0,
+      "role": 7,
+      "baseValue": 0.66,
+      "minBonus": 1,
+      "maxBonus": 30004,
+      "desc": "指定一个可放置建筑的地块，将地块变更为商店，放置建筑招财树 本回合出牌数+1"
+    },
+    "21030": {
+      "cardId": 21030,
+      "name": "开花仙人球",
+      "type": 9,
+      "cost": 0,
+      "role": 7,
+      "baseValue": 0.66,
+      "minBonus": 1,
+      "maxBonus": 30005,
+      "desc": "指定一个可放置建筑的地块，将地块变更为突击门，放置建筑开花仙人球 本回合出牌数+1"
+    },
+    "21031": {
+      "cardId": 21031,
+      "name": "电流蒲公英",
+      "type": 9,
+      "cost": 0,
+      "role": 7,
+      "baseValue": 0.66,
+      "minBonus": 1,
+      "maxBonus": 30006,
+      "desc": "指定一个可放置建筑的地块，放置建筑电流蒲公英 本回合出牌数+1"
+    },
+    "21032": {
+      "cardId": 21032,
+      "name": "鼓舞",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 1,
+      "maxBonus": 3,
+      "desc": "指定一个角色，使其3格内的所有角色攻击力+2，持续2回合"
+    },
+    "21033": {
+      "cardId": 21033,
+      "name": "甜甜圈",
+      "type": 3,
+      "cost": 0,
+      "role": 4,
+      "baseValue": 0.7,
+      "minBonus": 10,
+      "maxBonus": 3,
+      "desc": "指定10格内的一个角色，恢复其3点生命值。如果目标生命不高于50%，改为恢复5点生命值"
+    },
+    "21034": {
+      "cardId": 21034,
+      "name": "突击挑战",
+      "type": 3,
+      "cost": 0,
+      "role": 5,
+      "baseValue": 0.58,
+      "minBonus": 6,
+      "maxBonus": 6,
+      "desc": "突击挑战6格内的一个怪物"
+    }
+  },
+  "heroChipPriors": {
+    "122": {
+      "50066": {
+        "pickRate": 0.303,
+        "lift": 3.3125,
+        "count": 550
+      },
+      "50026": {
+        "pickRate": 0.281,
+        "lift": 3.5,
+        "count": 509
+      },
+      "50045": {
+        "pickRate": 0.241,
+        "lift": 3.5,
+        "count": 437
+      },
+      "50028": {
+        "pickRate": 0.229,
+        "lift": 2.2385,
+        "count": 415
+      },
+      "50025": {
+        "pickRate": 0.205,
+        "lift": 0.8462,
+        "count": 371
+      },
+      "50032": {
+        "pickRate": 0.2,
+        "lift": 3.5,
+        "count": 362
+      }
+    },
+    "304": {
+      "50011": {
+        "pickRate": 0.622,
+        "lift": 2.8694,
+        "count": 56
+      },
+      "50041": {
+        "pickRate": 0.578,
+        "lift": 3.3503,
+        "count": 52
+      },
+      "50010": {
+        "pickRate": 0.544,
+        "lift": 2.3389,
+        "count": 49
+      },
+      "50022": {
+        "pickRate": 0.511,
+        "lift": 3.0405,
+        "count": 46
+      },
+      "50040": {
+        "pickRate": 0.478,
+        "lift": 2.1159,
+        "count": 43
+      },
+      "50034": {
+        "pickRate": 0.333,
+        "lift": 2.7187,
+        "count": 30
+      }
+    },
+    "129": {
+      "50025": {
+        "pickRate": 0.286,
+        "lift": 1.1577,
+        "count": 845
+      },
+      "50078": {
+        "pickRate": 0.273,
+        "lift": 1.9329,
+        "count": 805
+      },
+      "50066": {
+        "pickRate": 0.214,
+        "lift": 2.3854,
+        "count": 631
+      },
+      "50016": {
+        "pickRate": 0.206,
+        "lift": 1.1106,
+        "count": 609
+      },
+      "50100": {
+        "pickRate": 0.188,
+        "lift": 1.3716,
+        "count": 556
+      },
+      "50079": {
+        "pickRate": 0.187,
+        "lift": 1.5906,
+        "count": 553
+      },
+      "50028": {
+        "pickRate": 0.0523,
+        "lift": 0.6174,
+        "count": 513
+      },
+      "50089": {
+        "pickRate": 0.0421,
+        "lift": 0.6011,
+        "count": 413
+      }
+    },
+    "114": {
+      "50016": {
+        "pickRate": 0.395,
+        "lift": 2.0603,
+        "count": 763
+      },
+      "50078": {
+        "pickRate": 0.348,
+        "lift": 2.4362,
+        "count": 671
+      },
+      "50036": {
+        "pickRate": 0.324,
+        "lift": 2.5682,
+        "count": 625
+      },
+      "50040": {
+        "pickRate": 0.301,
+        "lift": 1.3562,
+        "count": 580
+      },
+      "50042": {
+        "pickRate": 0.285,
+        "lift": 2.5424,
+        "count": 550
+      },
+      "50079": {
+        "pickRate": 0.283,
+        "lift": 2.3465,
+        "count": 546
+      }
+    },
+    "308": {
+      "50101": {
+        "pickRate": 0.656,
+        "lift": 3.5,
+        "count": 4140
+      },
+      "50025": {
+        "pickRate": 0.298,
+        "lift": 1.2038,
+        "count": 1880
+      },
+      "50016": {
+        "pickRate": 0.253,
+        "lift": 1.3467,
+        "count": 1597
+      },
+      "50040": {
+        "pickRate": 0.21,
+        "lift": 0.9657,
+        "count": 1323
+      },
+      "50078": {
+        "pickRate": 0.2,
+        "lift": 1.443,
+        "count": 1264
+      },
+      "50041": {
+        "pickRate": 0.181,
+        "lift": 1.1073,
+        "count": 1139
+      },
+      "50083": {
+        "pickRate": 0.06755,
+        "lift": 0.5,
+        "count": 1069
+      },
+      "50005": {
+        "pickRate": 0.04657,
+        "lift": 0.5,
+        "count": 737
+      },
+      "50022": {
+        "pickRate": 0.04272,
+        "lift": 0.5,
+        "count": 676
+      },
+      "50006": {
+        "pickRate": 0.04752,
+        "lift": 0.5,
+        "count": 752
+      },
+      "50092": {
+        "pickRate": 0.04025,
+        "lift": 0.5,
+        "count": 637
+      },
+      "50043": {
+        "pickRate": 0.04676,
+        "lift": 0.5,
+        "count": 740
+      },
+      "50090": {
+        "pickRate": 0.03602,
+        "lift": 0.5,
+        "count": 570
+      },
+      "50036": {
+        "pickRate": 0.05371,
+        "lift": 0.5205,
+        "count": 850
+      },
+      "50034": {
+        "pickRate": 0.04013,
+        "lift": 0.5,
+        "count": 635
+      },
+      "50079": {
+        "pickRate": 0.06964,
+        "lift": 0.6664,
+        "count": 1102
+      },
+      "50015": {
+        "pickRate": 0.0575,
+        "lift": 0.6093,
+        "count": 910
+      },
+      "50042": {
+        "pickRate": 0.04796,
+        "lift": 0.5336,
+        "count": 759
+      },
+      "50017": {
+        "pickRate": 0.05131,
+        "lift": 0.5817,
+        "count": 812
+      },
+      "50093": {
+        "pickRate": 0.0606,
+        "lift": 0.6811,
+        "count": 959
+      },
+      "50028": {
+        "pickRate": 0.06471,
+        "lift": 0.7313,
+        "count": 1024
+      },
+      "50066": {
+        "pickRate": 0.04992,
+        "lift": 0.6763,
+        "count": 790
+      },
+      "50089": {
+        "pickRate": 0.04088,
+        "lift": 0.5883,
+        "count": 647
+      },
+      "50027": {
+        "pickRate": 0.04088,
+        "lift": 0.5945,
+        "count": 647
+      }
+    },
+    "101": {
+      "50042": {
+        "pickRate": 0.323,
+        "lift": 2.8644,
+        "count": 681
+      },
+      "50016": {
+        "pickRate": 0.307,
+        "lift": 1.6181,
+        "count": 647
+      },
+      "50078": {
+        "pickRate": 0.258,
+        "lift": 1.8322,
+        "count": 544
+      },
+      "50098": {
+        "pickRate": 0.25,
+        "lift": 1.7905,
+        "count": 527
+      },
+      "50041": {
+        "pickRate": 0.235,
+        "lift": 1.4124,
+        "count": 495
+      },
+      "50015": {
+        "pickRate": 0.231,
+        "lift": 2.0672,
+        "count": 487
+      }
+    },
+    "118": {
+      "50016": {
+        "pickRate": 0.358,
+        "lift": 1.8744,
+        "count": 253
+      },
+      "50015": {
+        "pickRate": 0.306,
+        "lift": 2.6975,
+        "count": 216
+      },
+      "50036": {
+        "pickRate": 0.237,
+        "lift": 1.9091,
+        "count": 167
+      },
+      "50042": {
+        "pickRate": 0.221,
+        "lift": 2.0,
+        "count": 156
+      },
+      "50078": {
+        "pickRate": 0.218,
+        "lift": 1.5638,
+        "count": 154
+      },
+      "50043": {
+        "pickRate": 0.18,
+        "lift": 1.3176,
+        "count": 127
+      }
+    },
+    "120": {
+      "50010": {
+        "pickRate": 0.448,
+        "lift": 1.9372,
+        "count": 665
+      },
+      "50052": {
+        "pickRate": 0.397,
+        "lift": 1.7095,
+        "count": 589
+      },
+      "50011": {
+        "pickRate": 0.395,
+        "lift": 1.8468,
+        "count": 587
+      },
+      "50003": {
+        "pickRate": 0.376,
+        "lift": 1.5516,
+        "count": 559
+      },
+      "50044": {
+        "pickRate": 0.303,
+        "lift": 1.5665,
+        "count": 450
+      },
+      "50002": {
+        "pickRate": 0.288,
+        "lift": 1.8704,
+        "count": 427
+      }
+    },
+    "107": {
+      "50025": {
+        "pickRate": 0.313,
+        "lift": 1.2615,
+        "count": 214
+      },
+      "50016": {
+        "pickRate": 0.295,
+        "lift": 1.5578,
+        "count": 202
+      },
+      "50040": {
+        "pickRate": 0.294,
+        "lift": 1.3262,
+        "count": 201
+      },
+      "50041": {
+        "pickRate": 0.247,
+        "lift": 1.4802,
+        "count": 169
+      },
+      "50078": {
+        "pickRate": 0.238,
+        "lift": 1.698,
+        "count": 163
+      },
+      "50042": {
+        "pickRate": 0.199,
+        "lift": 1.8136,
+        "count": 136
+      }
+    },
+    "303": {
+      "50041": {
+        "pickRate": 0.448,
+        "lift": 2.6158,
+        "count": 39
+      },
+      "50078": {
+        "pickRate": 0.299,
+        "lift": 2.1074,
+        "count": 26
+      },
+      "50016": {
+        "pickRate": 0.253,
+        "lift": 1.3467,
+        "count": 22
+      },
+      "50040": {
+        "pickRate": 0.23,
+        "lift": 1.0515,
+        "count": 20
+      },
+      "50079": {
+        "pickRate": 0.218,
+        "lift": 1.8346,
+        "count": 19
+      },
+      "50015": {
+        "pickRate": 0.195,
+        "lift": 1.7647,
+        "count": 17
+      }
+    },
+    "119": {
+      "50003": {
+        "pickRate": 0.491,
+        "lift": 2.0079,
+        "count": 627
+      },
+      "50002": {
+        "pickRate": 0.417,
+        "lift": 2.6667,
+        "count": 533
+      },
+      "50052": {
+        "pickRate": 0.416,
+        "lift": 1.7884,
+        "count": 531
+      },
+      "50098": {
+        "pickRate": 0.348,
+        "lift": 2.4527,
+        "count": 444
+      },
+      "50009": {
+        "pickRate": 0.339,
+        "lift": 2.3758,
+        "count": 433
+      },
+      "50091": {
+        "pickRate": 0.316,
+        "lift": 2.1776,
+        "count": 403
+      },
+      "50024": {
+        "pickRate": 0.07152,
+        "lift": 0.7458,
+        "count": 295
+      }
+    },
+    "307": {
+      "50100": {
+        "pickRate": 0.561,
+        "lift": 3.5,
+        "count": 3205
+      },
+      "50003": {
+        "pickRate": 0.496,
+        "lift": 2.0278,
+        "count": 2832
+      },
+      "50052": {
+        "pickRate": 0.482,
+        "lift": 2.0622,
+        "count": 2751
+      },
+      "50044": {
+        "pickRate": 0.449,
+        "lift": 2.2857,
+        "count": 2564
+      },
+      "50092": {
+        "pickRate": 0.357,
+        "lift": 2.2143,
+        "count": 2041
+      },
+      "50091": {
+        "pickRate": 0.332,
+        "lift": 2.2829,
+        "count": 1894
+      },
+      "50025": {
+        "pickRate": 0.11466,
+        "lift": 0.5,
+        "count": 1642
+      },
+      "50010": {
+        "pickRate": 0.10796,
+        "lift": 0.5145,
+        "count": 1546
+      },
+      "50040": {
+        "pickRate": 0.04895,
+        "lift": 0.5,
+        "count": 701
+      },
+      "50011": {
+        "pickRate": 0.11264,
+        "lift": 0.575,
+        "count": 1613
+      },
+      "50083": {
+        "pickRate": 0.08135,
+        "lift": 0.5098,
+        "count": 1165
+      },
+      "50005": {
+        "pickRate": 0.08527,
+        "lift": 0.5633,
+        "count": 1221
+      },
+      "50022": {
+        "pickRate": 0.06802,
+        "lift": 0.5,
+        "count": 974
+      },
+      "50006": {
+        "pickRate": 0.09176,
+        "lift": 0.6207,
+        "count": 1314
+      },
+      "50046": {
+        "pickRate": 0.12493,
+        "lift": 0.8532,
+        "count": 1789
+      },
+      "50002": {
+        "pickRate": 0.1227,
+        "lift": 0.85,
+        "count": 1757
+      },
+      "50085": {
+        "pickRate": 0.13115,
+        "lift": 0.949,
+        "count": 1878
+      },
+      "50009": {
+        "pickRate": 0.09637,
+        "lift": 0.7474,
+        "count": 1380
+      },
+      "50099": {
+        "pickRate": 0.04595,
+        "lift": 0.5,
+        "count": 658
+      },
+      "50043": {
+        "pickRate": 0.0632,
+        "lift": 0.5284,
+        "count": 905
+      },
+      "50090": {
+        "pickRate": 0.08101,
+        "lift": 0.6667,
+        "count": 1160
+      },
+      "50034": {
+        "pickRate": 0.03331,
+        "lift": 0.5,
+        "count": 477
+      },
+      "50086": {
+        "pickRate": 0.03925,
+        "lift": 0.5,
+        "count": 562
+      },
+      "50024": {
+        "pickRate": 0.10126,
+        "lift": 1.0022,
+        "count": 1450
+      },
+      "50093": {
+        "pickRate": 0.04008,
+        "lift": 0.5,
+        "count": 574
+      },
+      "50084": {
+        "pickRate": 0.05552,
+        "lift": 0.6353,
+        "count": 795
+      },
+      "50089": {
+        "pickRate": 0.04302,
+        "lift": 0.6107,
+        "count": 616
+      }
+    },
+    "127": {
+      "50052": {
+        "pickRate": 0.641,
+        "lift": 2.722,
+        "count": 1145
+      },
+      "50044": {
+        "pickRate": 0.564,
+        "lift": 2.8522,
+        "count": 1007
+      },
+      "50046": {
+        "pickRate": 0.501,
+        "lift": 3.1463,
+        "count": 894
+      },
+      "50003": {
+        "pickRate": 0.438,
+        "lift": 1.7976,
+        "count": 781
+      },
+      "50011": {
+        "pickRate": 0.352,
+        "lift": 1.6532,
+        "count": 629
+      },
+      "50010": {
+        "pickRate": 0.345,
+        "lift": 1.5063,
+        "count": 615
+      },
+      "50099": {
+        "pickRate": 0.08839,
+        "lift": 0.6986,
+        "count": 561
+      }
+    },
+    "111": {
+      "50052": {
+        "pickRate": 0.345,
+        "lift": 1.4938,
+        "count": 41
+      },
+      "50091": {
+        "pickRate": 0.286,
+        "lift": 1.9803,
+        "count": 34
+      },
+      "50044": {
+        "pickRate": 0.277,
+        "lift": 1.4384,
+        "count": 33
+      },
+      "50003": {
+        "pickRate": 0.277,
+        "lift": 1.1587,
+        "count": 33
+      },
+      "50011": {
+        "pickRate": 0.252,
+        "lift": 1.2027,
+        "count": 30
+      },
+      "50009": {
+        "pickRate": 0.244,
+        "lift": 1.7383,
+        "count": 29
+      }
+    },
+    "305": {
+      "50098": {
+        "pickRate": 0.613,
+        "lift": 3.5,
+        "count": 1412
+      },
+      "50042": {
+        "pickRate": 0.428,
+        "lift": 3.5,
+        "count": 986
+      },
+      "50078": {
+        "pickRate": 0.396,
+        "lift": 2.7584,
+        "count": 912
+      },
+      "50036": {
+        "pickRate": 0.354,
+        "lift": 2.7955,
+        "count": 816
+      },
+      "50016": {
+        "pickRate": 0.354,
+        "lift": 1.8543,
+        "count": 815
+      },
+      "50079": {
+        "pickRate": 0.289,
+        "lift": 2.3937,
+        "count": 665
+      },
+      "50005": {
+        "pickRate": 0.08444,
+        "lift": 0.5586,
+        "count": 555
+      },
+      "50041": {
+        "pickRate": 0.08596,
+        "lift": 0.5704,
+        "count": 565
+      },
+      "50015": {
+        "pickRate": 0.08124,
+        "lift": 0.8088,
+        "count": 534
+      },
+      "50017": {
+        "pickRate": 0.06664,
+        "lift": 0.7161,
+        "count": 438
+      },
+      "50093": {
+        "pickRate": 0.09493,
+        "lift": 0.9904,
+        "count": 624
+      }
+    },
+    "306": {
+      "50099": {
+        "pickRate": 0.63,
+        "lift": 3.5,
+        "count": 1668
+      },
+      "50003": {
+        "pickRate": 0.477,
+        "lift": 1.9524,
+        "count": 1263
+      },
+      "50052": {
+        "pickRate": 0.394,
+        "lift": 1.6971,
+        "count": 1042
+      },
+      "50085": {
+        "pickRate": 0.371,
+        "lift": 2.5065,
+        "count": 983
+      },
+      "50092": {
+        "pickRate": 0.366,
+        "lift": 2.2679,
+        "count": 968
+      },
+      "50011": {
+        "pickRate": 0.359,
+        "lift": 1.6847,
+        "count": 951
+      },
+      "50010": {
+        "pickRate": 0.12684,
+        "lift": 0.5935,
+        "count": 948
+      },
+      "50044": {
+        "pickRate": 0.12564,
+        "lift": 0.6928,
+        "count": 939
+      },
+      "50083": {
+        "pickRate": 0.06329,
+        "lift": 0.5,
+        "count": 473
+      },
+      "50022": {
+        "pickRate": 0.0875,
+        "lift": 0.5925,
+        "count": 654
+      },
+      "50006": {
+        "pickRate": 0.07319,
+        "lift": 0.5127,
+        "count": 547
+      },
+      "50046": {
+        "pickRate": 0.08523,
+        "lift": 0.6112,
+        "count": 637
+      },
+      "50002": {
+        "pickRate": 0.10075,
+        "lift": 0.7145,
+        "count": 753
+      },
+      "50091": {
+        "pickRate": 0.1243,
+        "lift": 0.9164,
+        "count": 929
+      },
+      "50009": {
+        "pickRate": 0.08603,
+        "lift": 0.6781,
+        "count": 643
+      },
+      "50090": {
+        "pickRate": 0.07787,
+        "lift": 0.6449,
+        "count": 582
+      },
+      "50086": {
+        "pickRate": 0.095,
+        "lift": 0.9016,
+        "count": 710
+      },
+      "50024": {
+        "pickRate": 0.08563,
+        "lift": 0.8675,
+        "count": 640
+      },
+      "50084": {
+        "pickRate": 0.05352,
+        "lift": 0.6173,
+        "count": 400
+      }
+    },
+    "102": {
+      "50016": {
+        "pickRate": 0.398,
+        "lift": 2.0754,
+        "count": 1175
+      },
+      "50078": {
+        "pickRate": 0.348,
+        "lift": 2.4362,
+        "count": 1026
+      },
+      "50040": {
+        "pickRate": 0.336,
+        "lift": 1.5064,
+        "count": 991
+      },
+      "50036": {
+        "pickRate": 0.297,
+        "lift": 2.3636,
+        "count": 877
+      },
+      "50041": {
+        "pickRate": 0.29,
+        "lift": 1.7232,
+        "count": 855
+      },
+      "50025": {
+        "pickRate": 0.28,
+        "lift": 1.1346,
+        "count": 827
+      },
+      "50098": {
+        "pickRate": 0.06125,
+        "lift": 0.5152,
+        "count": 639
+      },
+      "50043": {
+        "pickRate": 0.06413,
+        "lift": 0.5347,
+        "count": 669
+      },
+      "50034": {
+        "pickRate": 0.04592,
+        "lift": 0.5,
+        "count": 479
+      },
+      "50079": {
+        "pickRate": 0.07717,
+        "lift": 0.7257,
+        "count": 805
+      },
+      "50015": {
+        "pickRate": 0.07736,
+        "lift": 0.7761,
+        "count": 807
+      },
+      "50042": {
+        "pickRate": 0.07899,
+        "lift": 0.7965,
+        "count": 824
+      },
+      "50017": {
+        "pickRate": 0.06154,
+        "lift": 0.6714,
+        "count": 642
+      }
+    },
+    "125": {
+      "50065": {
+        "pickRate": 0.435,
+        "lift": 3.5,
+        "count": 317
+      },
+      "50003": {
+        "pickRate": 0.431,
+        "lift": 1.7698,
+        "count": 314
+      },
+      "50011": {
+        "pickRate": 0.428,
+        "lift": 1.9955,
+        "count": 312
+      },
+      "50010": {
+        "pickRate": 0.413,
+        "lift": 1.7908,
+        "count": 301
+      },
+      "50052": {
+        "pickRate": 0.396,
+        "lift": 1.7054,
+        "count": 289
+      },
+      "50099": {
+        "pickRate": 0.376,
+        "lift": 2.6419,
+        "count": 274
+      }
+    },
+    "126": {
+      "50052": {
+        "pickRate": 0.398,
+        "lift": 1.7137,
+        "count": 401
+      },
+      "50010": {
+        "pickRate": 0.384,
+        "lift": 1.6695,
+        "count": 387
+      },
+      "50003": {
+        "pickRate": 0.381,
+        "lift": 1.5714,
+        "count": 384
+      },
+      "50011": {
+        "pickRate": 0.354,
+        "lift": 1.6622,
+        "count": 356
+      },
+      "50044": {
+        "pickRate": 0.321,
+        "lift": 1.6552,
+        "count": 323
+      },
+      "50099": {
+        "pickRate": 0.292,
+        "lift": 2.0743,
+        "count": 294
+      }
+    },
+    "121": {
+      "50045": {
+        "pickRate": 0.688,
+        "lift": 3.5,
+        "count": 390
+      },
+      "50032": {
+        "pickRate": 0.601,
+        "lift": 3.5,
+        "count": 341
+      },
+      "50047": {
+        "pickRate": 0.534,
+        "lift": 3.5,
+        "count": 303
+      },
+      "50066": {
+        "pickRate": 0.455,
+        "lift": 3.5,
+        "count": 258
+      },
+      "50028": {
+        "pickRate": 0.441,
+        "lift": 3.5,
+        "count": 250
+      },
+      "50029": {
+        "pickRate": 0.409,
+        "lift": 3.5,
+        "count": 232
+      }
+    },
+    "110": {
+      "50040": {
+        "pickRate": 0.491,
+        "lift": 2.1717,
+        "count": 78
+      },
+      "50041": {
+        "pickRate": 0.34,
+        "lift": 2.0056,
+        "count": 54
+      },
+      "50010": {
+        "pickRate": 0.283,
+        "lift": 1.2469,
+        "count": 45
+      },
+      "50009": {
+        "pickRate": 0.252,
+        "lift": 1.7919,
+        "count": 40
+      },
+      "50011": {
+        "pickRate": 0.239,
+        "lift": 1.1441,
+        "count": 38
+      },
+      "50025": {
+        "pickRate": 0.226,
+        "lift": 0.9269,
+        "count": 36
+      }
+    },
+    "130": {
+      "50003": {
+        "pickRate": 0.39,
+        "lift": 1.6071,
+        "count": 796
+      },
+      "50010": {
+        "pickRate": 0.372,
+        "lift": 1.6192,
+        "count": 758
+      },
+      "50052": {
+        "pickRate": 0.356,
+        "lift": 1.5394,
+        "count": 725
+      },
+      "50011": {
+        "pickRate": 0.353,
+        "lift": 1.6577,
+        "count": 719
+      },
+      "50025": {
+        "pickRate": 0.322,
+        "lift": 1.2962,
+        "count": 657
+      },
+      "50040": {
+        "pickRate": 0.318,
+        "lift": 1.4292,
+        "count": 649
+      },
+      "50085": {
+        "pickRate": 0.07188,
+        "lift": 0.5642,
+        "count": 531
+      },
+      "50091": {
+        "pickRate": 0.06863,
+        "lift": 0.5502,
+        "count": 507
+      }
+    },
+    "124": {
+      "50052": {
+        "pickRate": 0.346,
+        "lift": 1.4979,
+        "count": 311
+      },
+      "50002": {
+        "pickRate": 0.293,
+        "lift": 1.9012,
+        "count": 263
+      },
+      "50010": {
+        "pickRate": 0.287,
+        "lift": 1.2636,
+        "count": 258
+      },
+      "50046": {
+        "pickRate": 0.247,
+        "lift": 1.5976,
+        "count": 222
+      },
+      "50003": {
+        "pickRate": 0.237,
+        "lift": 1.0,
+        "count": 213
+      },
+      "50025": {
+        "pickRate": 0.224,
+        "lift": 0.9192,
+        "count": 201
+      }
+    },
+    "301": {
+      "50016": {
+        "pickRate": 0.356,
+        "lift": 1.8643,
+        "count": 203
+      },
+      "50040": {
+        "pickRate": 0.304,
+        "lift": 1.3691,
+        "count": 173
+      },
+      "50041": {
+        "pickRate": 0.261,
+        "lift": 1.5593,
+        "count": 149
+      },
+      "50043": {
+        "pickRate": 0.244,
+        "lift": 1.75,
+        "count": 139
+      },
+      "50015": {
+        "pickRate": 0.244,
+        "lift": 2.1765,
+        "count": 139
+      },
+      "50025": {
+        "pickRate": 0.191,
+        "lift": 0.7923,
+        "count": 109
+      }
+    },
+    "116": {
+      "50010": {
+        "pickRate": 0.337,
+        "lift": 1.4728,
+        "count": 62
+      },
+      "50003": {
+        "pickRate": 0.315,
+        "lift": 1.3095,
+        "count": 58
+      },
+      "50011": {
+        "pickRate": 0.304,
+        "lift": 1.4369,
+        "count": 56
+      },
+      "50052": {
+        "pickRate": 0.266,
+        "lift": 1.166,
+        "count": 49
+      },
+      "50022": {
+        "pickRate": 0.223,
+        "lift": 1.3757,
+        "count": 41
+      },
+      "50040": {
+        "pickRate": 0.217,
+        "lift": 0.9957,
+        "count": 40
+      }
+    },
+    "302": {
+      "50003": {
+        "pickRate": 0.453,
+        "lift": 1.8571,
+        "count": 182
+      },
+      "50010": {
+        "pickRate": 0.418,
+        "lift": 1.8117,
+        "count": 168
+      },
+      "50011": {
+        "pickRate": 0.415,
+        "lift": 1.9369,
+        "count": 167
+      },
+      "50009": {
+        "pickRate": 0.383,
+        "lift": 2.6711,
+        "count": 154
+      },
+      "50052": {
+        "pickRate": 0.358,
+        "lift": 1.5477,
+        "count": 144
+      },
+      "50044": {
+        "pickRate": 0.321,
+        "lift": 1.6552,
+        "count": 129
+      }
+    },
+    "128": {
+      "50003": {
+        "pickRate": 0.372,
+        "lift": 1.5357,
+        "count": 322
+      },
+      "50099": {
+        "pickRate": 0.365,
+        "lift": 2.5676,
+        "count": 316
+      },
+      "50052": {
+        "pickRate": 0.336,
+        "lift": 1.4564,
+        "count": 291
+      },
+      "50010": {
+        "pickRate": 0.303,
+        "lift": 1.3305,
+        "count": 262
+      },
+      "50085": {
+        "pickRate": 0.281,
+        "lift": 1.9221,
+        "count": 243
+      },
+      "50011": {
+        "pickRate": 0.275,
+        "lift": 1.3063,
+        "count": 238
+      }
+    },
+    "123": {
+      "50041": {
+        "pickRate": 0.522,
+        "lift": 3.0339,
+        "count": 445
+      },
+      "50040": {
+        "pickRate": 0.449,
+        "lift": 1.9914,
+        "count": 383
+      },
+      "50010": {
+        "pickRate": 0.292,
+        "lift": 1.2845,
+        "count": 249
+      },
+      "50029": {
+        "pickRate": 0.279,
+        "lift": 3.5,
+        "count": 238
+      },
+      "50021": {
+        "pickRate": 0.238,
+        "lift": 3.5,
+        "count": 203
+      },
+      "50033": {
+        "pickRate": 0.22,
+        "lift": 3.5,
+        "count": 188
+      }
+    },
+    "112": {
+      "50040": {
+        "pickRate": 0.636,
+        "lift": 2.794,
+        "count": 485
+      },
+      "50010": {
+        "pickRate": 0.481,
+        "lift": 2.0753,
+        "count": 367
+      },
+      "50041": {
+        "pickRate": 0.459,
+        "lift": 2.678,
+        "count": 350
+      },
+      "50022": {
+        "pickRate": 0.301,
+        "lift": 1.8266,
+        "count": 230
+      },
+      "50011": {
+        "pickRate": 0.3,
+        "lift": 1.4189,
+        "count": 229
+      },
+      "50021": {
+        "pickRate": 0.266,
+        "lift": 3.5,
+        "count": 203
+      }
+    },
+    "104": {
+      "50045": {
+        "pickRate": 0.471,
+        "lift": 3.5,
+        "count": 327
+      },
+      "50066": {
+        "pickRate": 0.465,
+        "lift": 3.5,
+        "count": 323
+      },
+      "50028": {
+        "pickRate": 0.432,
+        "lift": 3.5,
+        "count": 300
+      },
+      "50029": {
+        "pickRate": 0.396,
+        "lift": 3.5,
+        "count": 275
+      },
+      "50032": {
+        "pickRate": 0.362,
+        "lift": 3.5,
+        "count": 251
+      },
+      "50047": {
+        "pickRate": 0.352,
+        "lift": 3.5,
+        "count": 244
+      }
+    },
+    "109": {
+      "50052": {
+        "pickRate": 0.462,
+        "lift": 1.9793,
+        "count": 110
+      },
+      "50003": {
+        "pickRate": 0.454,
+        "lift": 1.8611,
+        "count": 108
+      },
+      "50044": {
+        "pickRate": 0.395,
+        "lift": 2.0197,
+        "count": 94
+      },
+      "50046": {
+        "pickRate": 0.391,
+        "lift": 2.4756,
+        "count": 93
+      },
+      "50010": {
+        "pickRate": 0.366,
+        "lift": 1.5941,
+        "count": 87
+      },
+      "50011": {
+        "pickRate": 0.366,
+        "lift": 1.7162,
+        "count": 87
+      }
+    },
+    "117": {
+      "50003": {
+        "pickRate": 0.393,
+        "lift": 1.619,
+        "count": 629
+      },
+      "50010": {
+        "pickRate": 0.324,
+        "lift": 1.4184,
+        "count": 519
+      },
+      "50005": {
+        "pickRate": 0.317,
+        "lift": 1.8652,
+        "count": 508
+      },
+      "50011": {
+        "pickRate": 0.317,
+        "lift": 1.4955,
+        "count": 508
+      },
+      "50052": {
+        "pickRate": 0.302,
+        "lift": 1.3154,
+        "count": 484
+      },
+      "50091": {
+        "pickRate": 0.284,
+        "lift": 1.9671,
+        "count": 455
+      }
+    },
+    "103": {
+      "50010": {
+        "pickRate": 0.386,
+        "lift": 1.6778,
+        "count": 118
+      },
+      "50003": {
+        "pickRate": 0.366,
+        "lift": 1.5119,
+        "count": 112
+      },
+      "50052": {
+        "pickRate": 0.346,
+        "lift": 1.4979,
+        "count": 106
+      },
+      "50011": {
+        "pickRate": 0.343,
+        "lift": 1.6126,
+        "count": 105
+      },
+      "50025": {
+        "pickRate": 0.343,
+        "lift": 1.3769,
+        "count": 105
+      },
+      "50099": {
+        "pickRate": 0.31,
+        "lift": 2.1959,
+        "count": 95
+      }
+    },
+    "108": {
+      "50027": {
+        "pickRate": 0.466,
+        "lift": 3.5,
+        "count": 467
+      },
+      "50010": {
+        "pickRate": 0.43,
+        "lift": 1.8619,
+        "count": 431
+      },
+      "50040": {
+        "pickRate": 0.38,
+        "lift": 1.6953,
+        "count": 381
+      },
+      "50041": {
+        "pickRate": 0.339,
+        "lift": 2.0,
+        "count": 340
+      },
+      "50025": {
+        "pickRate": 0.303,
+        "lift": 1.2231,
+        "count": 304
+      },
+      "50016": {
+        "pickRate": 0.292,
+        "lift": 1.5427,
+        "count": 293
+      }
+    },
+    "115": {
+      "50052": {
+        "pickRate": 0.398,
+        "lift": 1.7137,
+        "count": 398
+      },
+      "50003": {
+        "pickRate": 0.367,
+        "lift": 1.5159,
+        "count": 367
+      },
+      "50010": {
+        "pickRate": 0.358,
+        "lift": 1.5607,
+        "count": 358
+      },
+      "50011": {
+        "pickRate": 0.328,
+        "lift": 1.545,
+        "count": 328
+      },
+      "50044": {
+        "pickRate": 0.318,
+        "lift": 1.6404,
+        "count": 318
+      },
+      "50002": {
+        "pickRate": 0.308,
+        "lift": 1.9938,
+        "count": 308
+      }
+    },
+    "106": {
+      "50010": {
+        "pickRate": 0.414,
+        "lift": 1.795,
+        "count": 58
+      },
+      "50082": {
+        "pickRate": 0.407,
+        "lift": 3.5,
+        "count": 57
+      },
+      "50011": {
+        "pickRate": 0.336,
+        "lift": 1.5811,
+        "count": 47
+      },
+      "50024": {
+        "pickRate": 0.329,
+        "lift": 2.9655,
+        "count": 46
+      },
+      "50003": {
+        "pickRate": 0.293,
+        "lift": 1.2222,
+        "count": 41
+      },
+      "50085": {
+        "pickRate": 0.271,
+        "lift": 1.8571,
+        "count": 38
+      }
+    },
+    "113": {
+      "50010": {
+        "pickRate": 0.442,
+        "lift": 1.9121,
+        "count": 136
+      },
+      "50011": {
+        "pickRate": 0.406,
+        "lift": 1.8964,
+        "count": 125
+      },
+      "50003": {
+        "pickRate": 0.338,
+        "lift": 1.4008,
+        "count": 104
+      },
+      "50052": {
+        "pickRate": 0.308,
+        "lift": 1.3402,
+        "count": 95
+      },
+      "50022": {
+        "pickRate": 0.266,
+        "lift": 1.6243,
+        "count": 82
+      },
+      "50002": {
+        "pickRate": 0.244,
+        "lift": 1.5988,
+        "count": 75
+      }
+    },
+    "105": {
+      "50052": {
+        "pickRate": 0.395,
+        "lift": 1.7012,
+        "count": 64
+      },
+      "50003": {
+        "pickRate": 0.358,
+        "lift": 1.4802,
+        "count": 58
+      },
+      "50010": {
+        "pickRate": 0.34,
+        "lift": 1.4854,
+        "count": 55
+      },
+      "50002": {
+        "pickRate": 0.284,
+        "lift": 1.8457,
+        "count": 46
+      },
+      "50011": {
+        "pickRate": 0.259,
+        "lift": 1.2342,
+        "count": 42
+      },
+      "50044": {
+        "pickRate": 0.253,
+        "lift": 1.3202,
+        "count": 41
+      }
+    }
+  }
+}
