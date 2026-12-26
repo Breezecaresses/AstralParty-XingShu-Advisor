@@ -4,7 +4,8 @@ the headless 82016 offline simulator, and Phase 2 Entity-Attention Pointer Netwo
 
 Supports BOTH:
   - v1 (legacy 32/28/12, policy-only): encode_decision_frame()
-  - v2 (unified 72/52/16, all 9 DecisionKinds + 16 ActionTypes + exact combat/star/mark/PVE):
+  - v2 (unified 80/58/16, all 9 DecisionKinds + 16 ActionTypes + Seat 1-2 Support /
+      Seat 3-4 DPS role-awareness + exact combat/star/mark/PVE/boss-intercept):
       encode_decision_frame_v2()
 """
 
@@ -22,12 +23,31 @@ STATE_DIM = 32
 ACT_DIM = 28
 MAX_ACTIONS = 12
 
-# ---------------- v2 constants (unified 9-kind Actor-Critic RL) ----------------
-STATE_DIM_V2 = 72
-ACT_DIM_V2 = 52
+# ---------------- v2 constants (unified 9-kind Role-Aware Actor-Critic RL) ----------------
+STATE_DIM_V2 = 80
+ACT_DIM_V2 = 58
 MAX_ACTIONS_V2 = 16
 
 DEFAULT_PRIORS_PATH = Path(__file__).resolve().parent.parent / "data" / "catalog_priors.json"
+
+# Canonical role pools (Seats 1-2 = Support, Seats 3-4 = DPS/Carry)
+SUPPORT_HERO_IDS: frozenset[int] = frozenset({
+    101, 102, 103, 107, 108, 112, 114, 123, 124, 126, 127, 301, 302, 303, 304, 305, 308
+})
+DPS_HERO_IDS: frozenset[int] = frozenset({
+    104, 105, 106, 109, 110, 111, 113, 115, 116, 117, 118, 119, 120, 121, 122, 125, 128, 129, 130, 306, 307
+})
+
+# High-value chips by team role (empirically calibrated from Crazy D3 data + 82016 pool)
+SUPPORT_PREFERRED_CHIPS: frozenset[int] = frozenset({
+    50008, 50009, 50016, 50017, 50019, 50020, 50022, 50025, 50026, 50034,
+    50035, 50036, 50040, 50041, 50042, 50082, 50083, 50086, 50092, 50093,
+    50098, 50101,
+})
+DPS_PREFERRED_CHIPS: frozenset[int] = frozenset({
+    50002, 50003, 50011, 50025, 50030, 50043, 50044, 50045, 50047, 50048,
+    50052, 50083, 50085, 50089, 50090, 50091, 50092, 50098, 50099, 50100,
+})
 
 KIND_TO_INDEX = {
     "ChipSelect": 0,
@@ -88,6 +108,7 @@ ACTION_TYPE_TO_INDEX_V2 = {
 FLAG_TARGET_CAN_COUNTER = 0x10000
 FLAG_TARGET_ALREADY_MARKED = 0x20000
 FLAG_TARGET_THREATENS_LOW_HP_ALLY = 0x40000
+FLAG_TARGET_IS_MISSION = 0x80000
 
 FLAG_TILE_HAS_MONSTER = 1 << 0
 FLAG_TILE_HAS_HAZARD = 1 << 1
@@ -96,6 +117,31 @@ FLAG_TILE_STOPPABLE = 1 << 3
 FLAG_TILE_PASS_STOP = 1 << 4
 FLAG_TILE_PASS_MONSTER = 1 << 5
 FLAG_TILE_PASS_HAZARD = 1 << 6
+FLAG_TILE_PASS_BOSS = 1 << 7
+FLAG_TILE_PASS_MISSION = 1 << 8
+FLAG_TILE_CLOSER_BOSS = 1 << 9
+FLAG_TILE_CLOSER_MISSION = 1 << 10
+FLAG_TILE_PASS_SHOP = 1 << 11
+
+
+def resolve_team_role(self_d: dict[str, Any]) -> str:
+    """
+    Determines team role ('support' for Seats 1-2, 'dps' for Seats 3-4).
+    Falls back cleanly to heroId role pool when seatIndex/teamRole is absent.
+    """
+    explicit = str(self_d.get("teamRole") or "").strip().lower()
+    if explicit in ("support", "dps"):
+        return explicit
+    seat = self_d.get("seatIndex")
+    if seat is not None:
+        try:
+            return "support" if int(seat) < 2 else "dps"
+        except (TypeError, ValueError):
+            pass
+    hero_id = int(self_d.get("heroId") or 0)
+    if hero_id in SUPPORT_HERO_IDS:
+        return "support"
+    return "dps"
 
 
 class PriorCatalog:
@@ -353,12 +399,13 @@ def encode_decision_frame_v2(
     max_actions: int = MAX_ACTIONS_V2,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Unified v2 Multi-Decision Tensor Encoder:
-      state_feat   : float32 [1, 72]
-      action_feats : float32 [1, K, 52]
+    Unified v2 Role-Aware Multi-Decision Tensor Encoder:
+      state_feat   : float32 [1, 80]
+      action_feats : float32 [1, K, 58]
       action_mask  : float32 [1, K]
-    Covers ALL 9 DecisionKinds, ALL 16 distinct ActionTypes (defend != dodge!),
-    star-up gold economy, Moses zero-dice/stacks, exact 1d6 survival/KO, and 82016 PVE progress.
+    Covers ALL 9 DecisionKinds, ALL 16 distinct ActionTypes, Seat 1-2 Support vs Seat 3-4 DPS
+    role features, Boss/Mission intercept signals, anti-suicide counter risk, star-up economy,
+    and Moses zero-dice/stacks exact combat math.
     """
     kind_str = str(frame.get("kind") or "ChipSelect")
     kind_idx = KIND_TO_INDEX_V2.get(kind_str, 0)
@@ -369,6 +416,10 @@ def encode_decision_frame_v2(
     pve = frame.get("pve") or {}
 
     hero_id = int(self_d.get("heroId") or 0)
+    team_role = resolve_team_role(self_d)
+    is_support = 1.0 if team_role == "support" else 0.0
+    is_dps = 1.0 if team_role == "dps" else 0.0
+
     hp = int(self_d.get("hp") or 1)
     max_hp = max(1, int(self_d.get("maxHp") or 10))
     atk = int(self_d.get("atk") or 1)
@@ -380,6 +431,8 @@ def encode_decision_frame_v2(
     team_avg_lv = float(self_d.get("teamAvgLevel") or level)
     team_low_hp = float(self_d.get("teamLowHpCount") or 0)
     team_shortfall = float(self_d.get("teamStarShortfallCount") or 0)
+    dps_avg_star = float(self_d.get("dpsAvgLevel") or team_avg_lv)
+    dps_max_shortfall = float(self_d.get("dpsMaxStarShortfall") or 0.0)
     moses_stacks = int(self_d.get("mosesPassiveStacks") or 0)
     extra_move = float(self_d.get("extraMove") or 0)
     skill_cd = float(self_d.get("skillCd") or 0)
@@ -448,6 +501,7 @@ def encode_decision_frame_v2(
     can_counter = bool(fight.get("canCounter", False))
     can_skip = bool(fight.get("canSkip", True))
     bonus_dmg = int(fight.get("bonusDmg") or 0)
+    is_boss_target = bool(fight.get("isBossTarget", False))
 
     if has_fight:
         state[0, 31] = 1.0
@@ -468,11 +522,17 @@ def encode_decision_frame_v2(
     # 45..51: 7-dim PVE 82016 progress context
     prog = float(pve.get("progress") or rnd)
     prog_lim = max(1.0, float(pve.get("progressLimit") or (18 if diff <= 1 else 17)))
+    rounds_left = max(0.0, prog_lim - prog)
+    boss_rev = bool(pve.get("bossRevealed", False))
+    boss_hp_ratio = min(1.0, max(0.0, float(pve.get("bossHpRatio", 1.0))))
+    boss_dist = float(pve.get("selfBossDist", 12.0))
+    team_deaths = float(pve.get("teamDeaths", 0.0))
+
     state[0, 45] = min(1.2, prog / prog_lim)
-    state[0, 46] = max(0.0, (prog_lim - prog) / prog_lim)
+    state[0, 46] = max(0.0, rounds_left / prog_lim)
     state[0, 47] = min(1.0, float(pve.get("clues") or 0) / 5.0)
-    state[0, 48] = 1.0 if bool(pve.get("bossRevealed", False)) else 0.0
-    state[0, 49] = min(1.0, max(0.0, float(pve.get("bossHpRatio", 1.0))))
+    state[0, 48] = 1.0 if boss_rev else 0.0
+    state[0, 49] = boss_hp_ratio
     state[0, 50] = min(1.0, float(pve.get("missionsDone") or 0) / 4.0)
     state[0, 51] = min(1.5, float(pve.get("aliveMonsters") or 0) / 8.0)
 
@@ -480,12 +540,25 @@ def encode_decision_frame_v2(
     state[0, 52:62] = _mask_to_bits10(hero_mask)
     state[0, 62:72] = owned_arch_norm
 
+    # 72..79: 8-dim Team-Role (1-2 Support / 3-4 DPS) & Stability Race Context
+    urgent_boss = 1.0 if (boss_rev and (rounds_left <= 4.0 or boss_hp_ratio <= 0.35)) else 0.0
+    state[0, 72] = is_support
+    state[0, 73] = is_dps
+    state[0, 74] = min(1.0, dps_avg_star / 3.0)
+    state[0, 75] = min(1.0, dps_max_shortfall / 20.0)
+    state[0, 76] = min(1.5, rounds_left / 10.0)
+    state[0, 77] = urgent_boss
+    state[0, 78] = 1.0 / (1.0 + 0.25 * max(0.0, boss_dist)) if boss_rev else 0.0
+    state[0, 79] = min(1.0, team_deaths / 4.0)
+
     # Precompute exact combat expectations once per frame when in fight
     def_surv, def_dmg, ddg_surv, ddg_dmg = (0.5, 0.0, 0.5, 0.0)
     atk_ko, atk_dmg = (0.0, 0.0)
+    flat_red = max(0, int(fight.get("flatRed") or 0))
+    eff_hp = max(1, hp + flat_red)
     if has_fight:
         def_surv, def_dmg, ddg_surv, ddg_dmg = _exact_combat_stats(
-            hp, self_def_min, opp_atk_max, rev_die, moses_zero, moses_stacks, dodge_avail, bonus_dmg
+            eff_hp, self_def_min, opp_atk_max, rev_die, moses_zero, moses_stacks, dodge_avail, bonus_dmg
         )
         atk_ko, atk_dmg = _exact_attack_ko(self_atk_max, opp_def_max, max(1, opp_hp), moses_zero, bonus_dmg)
 
@@ -524,6 +597,7 @@ def encode_decision_frame_v2(
         syn = 0.0
         is_dup = 0.0
         base_val = 0.45
+        role_aff = 0.0
 
         if atype == "chip":
             q = quality if quality > 0 else int(chip_meta.get("quality") or 1)
@@ -537,6 +611,10 @@ def encode_decision_frame_v2(
             syn = sum(owned_arch_counts[b] for b in range(10) if (cmask & (1 << b))) / 4.0
             is_dup = 1.0 if item_id in owned_set else 0.0
             base_val = 0.28 * q + g_pr * 2.5
+            if is_support > 0.5:
+                role_aff = 1.0 if item_id in SUPPORT_PREFERRED_CHIPS else (0.35 if q >= 2 else 0.0)
+            else:
+                role_aff = 1.0 if item_id in DPS_PREFERRED_CHIPS else (0.35 if q >= 2 else 0.0)
         elif atype in ("buy_card", "play_card"):
             q = 2
             role = int(card_meta.get("role") or 0)
@@ -552,6 +630,10 @@ def encode_decision_frame_v2(
             h_pr = g_pr
             overlap = float(_popcount(cmask & hero_mask)) / 2.0
             base_val = g_pr
+            if is_support > 0.5:
+                role_aff = 1.0 if role in (2, 3, 6) else (0.6 if role == 4 else 0.35)
+            else:
+                role_aff = 1.0 if role in (1, 4, 6) else (0.65 if role == 2 else 0.3)
 
         f = act_feats[0, slot_i]
         # 0..15: exact 16-action-type one-hot
@@ -578,35 +660,59 @@ def encode_decision_frame_v2(
         f[30] = breaks_star
         f[31] = surplus_after
 
+        boss_intercept = 0.0
+        mission_signal = 0.0
+        counter_death_risk = 0.0
+        star_delay_pen = 0.0
+        boss_burst_bonus = 0.0
+
         if atype == "defend":
             f[32] = def_surv
             f[33] = min(2.0, def_dmg / float(max(1, hp)))
+            counter_death_risk = 1.0 - def_surv
         elif atype == "dodge":
             f[32] = ddg_surv if dodge_avail else 0.0
             f[33] = min(2.0, ddg_dmg / float(max(1, hp)))
+            counter_death_risk = 1.0 - (ddg_surv if dodge_avail else 0.0)
         elif atype == "challenge":
-            f[32] = 1.0 if (not can_counter or moses_zero) else def_surv
+            best_c_surv = 1.0 if (not can_counter or moses_zero) else max(def_surv, ddg_surv)
+            f[32] = best_c_surv
             f[33] = min(2.0, atk_dmg / float(max(1, opp_hp)))
             f[34] = atk_ko
+            counter_death_risk = (1.0 - best_c_surv) * (1.0 - atk_ko)
+            if is_boss_target or item_id == 1067:
+                boss_intercept = 1.0 if boss_rev else 0.65
+            if (a3 & FLAG_TARGET_IS_MISSION) != 0:
+                mission_signal = 1.0
         elif atype == "skip_challenge":
             f[32] = 1.0
             f[33] = 0.0
             f[34] = 0.0
+            if kind_str == "TargetSelect":
+                # MonsterPursuit safe exit signal for low-HP / Support heroes
+                role_aff = 1.0 if ((is_support > 0.5 and hp <= max(9, int(max_hp * 0.72))) or hp <= 5) else 0.15
         elif atype == "play_card":
-            # Card bonus range a1..a2 gives marginal KO or survival boost
             avg_b = 0.5 * (a1 + a2)
             if bool(fight.get("isAttacker", False)):
                 ko2, dmg2 = _exact_attack_ko(int(self_atk_max + avg_b), opp_def_max, max(1, opp_hp), moses_zero, bonus_dmg)
                 f[32] = 1.0
                 f[33] = min(2.0, (dmg2 - atk_dmg) / float(max(1, opp_hp)))
                 f[34] = max(0.0, ko2 - atk_ko)
+                if item_id == 10008 and can_counter and not moses_zero:
+                    role_aff = 1.0  # 暗影突袭 counter-suppression!
+                if is_boss_target or opp_hp >= 35:
+                    boss_burst_bonus = min(2.0, max(0.0, dmg2 - atk_dmg) / 6.0)
+                    boss_intercept = 1.0 if boss_rev else 0.4
             else:
-                s2, d2, _, _ = _exact_combat_stats(hp, int(self_def_min + avg_b), opp_atk_max, rev_die, moses_zero, moses_stacks, dodge_avail, bonus_dmg)
+                s2, d2, _, _ = _exact_combat_stats(eff_hp, int(self_def_min + avg_b), opp_atk_max, rev_die, moses_zero, moses_stacks, dodge_avail, bonus_dmg)
                 f[32] = max(0.0, s2 - def_surv)
                 f[33] = max(0.0, (def_dmg - d2) / float(max(1, hp)))
+                counter_death_risk = 1.0 - s2
         elif atype == "finish_cards":
             f[32] = 1.0 if (atk_ko >= 0.99 or (not bool(fight.get("isAttacker", False)) and def_surv >= 0.99)) else 0.3
             f[34] = atk_ko
+            if bool(fight.get("isAttacker", False)) and (is_boss_target or opp_hp >= 35) and atk_ko < 0.99:
+                boss_burst_bonus = -0.8
         elif atype in ("target_monster", "target_ally"):
             t_hp = max(1, a1)
             t_max = max(1, a2)
@@ -617,7 +723,13 @@ def encode_decision_frame_v2(
             f[34] = 1.0 if (atk + 4 - t_def >= t_hp) else min(1.0, (atk + 3.5) / float(t_hp))
             f[35] = 1.0 if (a3 & FLAG_TARGET_ALREADY_MARKED) else 0.0
             f[36] = 1.0 if (a3 & FLAG_TARGET_THREATENS_LOW_HP_ALLY) else 0.0
-            f[37] = 1.0 if q == 1 else (0.6 if q == 2 else 0.1)
+            f[37] = 1.0 if (item_id == 1067 or q == 2) else (0.6 if q == 3 else 0.1)
+            if item_id == 1067:
+                boss_intercept = 1.0 if boss_rev else 0.65
+            if (a3 & FLAG_TARGET_IS_MISSION) != 0:
+                mission_signal = 1.0
+            if (a3 & FLAG_TARGET_CAN_COUNTER) != 0:
+                counter_death_risk = 1.0 if (t_atk + 5 - defense >= hp) else 0.45
         elif atype in ("fork_landing", "dice"):
             tile_type = a2
             is_star_tile = 1.0 if tile_type in (1, 2) else 0.0
@@ -627,15 +739,41 @@ def encode_decision_frame_v2(
             f[38] = is_star_tile * (1.0 if can_upgrade_now > 0.5 else 0.3)
             f[39] = is_shop_relic
             f[40] = min(1.5, has_mon * (f2 / 8.0 + 0.3) + has_haz * 0.7)
-            f[41] = max(-1.0, min(1.0, f3 / 5.0))
+            f[41] = max(-1.0, min(1.0, f3 / 6.0))
+            if (a3 & FLAG_TILE_PASS_BOSS) != 0:
+                boss_intercept = 1.0
+            elif tile_type == 21:  # MonsterPursuit portal -> direct Boss/Mission teleport!
+                boss_intercept = 0.90 if boss_rev else 0.55
+                mission_signal = max(mission_signal, 0.70)
+            elif (a3 & FLAG_TILE_CLOSER_BOSS) != 0:
+                boss_intercept = 0.55
+            if (a3 & FLAG_TILE_PASS_MISSION) != 0:
+                mission_signal = 1.0
+            elif (a3 & FLAG_TILE_CLOSER_MISSION) != 0:
+                mission_signal = 0.5
+            if tile_type == 20:  # Heal tile!
+                role_aff = 1.0 if hp <= max_hp * 0.68 else 0.25
+            elif (a3 & FLAG_TILE_PASS_SHOP) != 0 and is_support > 0.5 and dps_max_shortfall > 0.0:
+                role_aff = 0.9
         elif atype == "stop_upgrade":
-            f[38] = 1.0 if can_upgrade_now > 0.5 else 0.0
-            f[32] = 1.0 if can_upgrade_now > 0.5 else 0.2
+            late_boss_abort = (boss_rev and rounds_left <= 2.0 and (boss_hp_ratio <= 0.30 or boss_dist <= 6.0))
+            f[38] = 0.1 if late_boss_abort else (1.0 if can_upgrade_now > 0.5 else 0.0)
+            f[32] = 0.1 if late_boss_abort else (1.0 if can_upgrade_now > 0.5 else 0.2)
+            star_delay_pen = 1.0 if late_boss_abort else 0.0
         elif atype == "continue_move":
-            f[38] = 0.0 if can_upgrade_now > 0.5 else 0.8
-            f[32] = 0.1 if can_upgrade_now > 0.5 else 0.8
+            late_boss_abort = (boss_rev and rounds_left <= 2.0 and (boss_hp_ratio <= 0.30 or boss_dist <= 6.0))
+            f[38] = 0.9 if late_boss_abort else (0.0 if can_upgrade_now > 0.5 else 0.8)
+            f[32] = 0.9 if late_boss_abort else (0.1 if can_upgrade_now > 0.5 else 0.8)
+            boss_intercept = 0.8 if late_boss_abort else 0.0
 
         # 42..51: 10-bit archetype mask
         f[42:52] = _mask_to_bits10(cmask)
+        # 52..57: 6-dim Role-Synergy & Stability features
+        f[52] = role_aff
+        f[53] = boss_intercept
+        f[54] = mission_signal
+        f[55] = counter_death_risk
+        f[56] = star_delay_pen
+        f[57] = boss_burst_bonus
 
     return state, act_feats, act_mask

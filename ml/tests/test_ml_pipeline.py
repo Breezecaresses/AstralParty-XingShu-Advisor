@@ -368,6 +368,100 @@ class TestAdvisorMlPipeline(unittest.TestCase):
             self.assertGreater(batch["state"].shape[0], 30)
             self.assertTrue(np.all(np.isfinite(batch["advantages"])))
 
+    def test_10_role_aware_2sup_2dps_schema_and_stability_uxguard(self) -> None:
+        from advisor_ml.schema import (
+            ACT_DIM_V2,
+            FLAG_TARGET_CAN_COUNTER,
+            STATE_DIM_V2,
+            encode_decision_frame_v2,
+            resolve_team_role,
+        )
+
+        # 1) Role resolution & 80/58 MonsterPursuit / Heal encoding
+        self.assertEqual(resolve_team_role({"seatIndex": 0, "heroId": 125}), "support")
+        self.assertEqual(resolve_team_role({"seatIndex": 1, "heroId": 120}), "support")
+        self.assertEqual(resolve_team_role({"seatIndex": 2, "heroId": 114}), "dps")
+        self.assertEqual(resolve_team_role({"seatIndex": 3, "heroId": 107}), "dps")
+
+        fork_frame = {
+            "schemaVersion": 2,
+            "kind": "ForkRoute",
+            "round": 10,
+            "difficulty": 3,
+            "self": {"seatIndex": 2, "teamRole": "dps", "heroId": 125, "hp": 11, "maxHp": 13, "atk": 7, "def": 3, "gold": 10, "level": 3},
+            "pve": {"progress": 10, "progressLimit": 17, "bossRevealed": True, "bossHpRatio": 0.45, "selfBossDist": 9},
+            "actions": [
+                {"index": 0, "type": "fork_landing", "itemId": 3, "a2": 21, "a3": 0, "f3": 5.0, "label": "突击门", "enabled": True},
+                {"index": 1, "type": "fork_landing", "itemId": 2, "a2": 20, "a3": 0, "f3": 1.0, "label": "医疗格", "enabled": True},
+            ],
+        }
+        s, a, m = encode_decision_frame_v2(fork_frame, self.catalog, max_actions=2)
+        self.assertEqual(s.shape, (1, STATE_DIM_V2))
+        self.assertEqual(a.shape, (1, 2, ACT_DIM_V2))
+        self.assertEqual(s[0, 72], 0.0)  # is_support
+        self.assertEqual(s[0, 73], 1.0)  # is_dps
+        self.assertGreater(a[0, 0, 53], 0.8)  # MonsterPursuit portal -> boss_intercept
+
+        # 2) Support anti-suicide FightChallenge lock
+        sup_ch = {
+            "kind": "FightChallenge",
+            "round": 9,
+            "self": {"seatIndex": 0, "teamRole": "support", "heroId": 114, "hp": 5, "maxHp": 12, "atk": 3, "def": 1},
+            "pve": {"progress": 9, "progressLimit": 17, "bossRevealed": True, "bossHpRatio": 0.8},
+            "fight": {"isAttacker": True, "canCounter": True, "canSkip": True, "isBossTarget": True, "oppHp": 180, "oppAtkMin": 8, "oppAtkMax": 8, "oppDefMin": 4, "oppDefMax": 4, "selfAtkMin": 3, "selfAtkMax": 3, "selfDefMin": 1, "selfDefMax": 1},
+            "actions": [
+                {"index": 0, "type": "challenge", "itemId": 1067, "label": "攻击!", "enabled": True},
+                {"index": 1, "type": "skip_challenge", "itemId": 0, "label": "放过", "enabled": True},
+            ],
+        }
+        r_sup, g_sup, _, _ = apply_ux_guard(sup_ch, [5.0, -2.0])
+        self.assertTrue(g_sup)
+        self.assertEqual(r_sup[0]["type"], "skip_challenge")
+
+        # 3) MonsterPursuit: injured Support NEVER skips a risk-free 0-counter teapot (1023)
+        pursuit_f = {
+            "kind": "TargetSelect",
+            "round": 10,
+            "self": {"seatIndex": 0, "teamRole": "support", "heroId": 126, "hp": 5, "maxHp": 13, "atk": 3, "def": 1},
+            "pve": {"progress": 10, "progressLimit": 17, "bossRevealed": True, "bossHpRatio": 0.6},
+            "actions": [
+                {"index": 0, "type": "target_monster", "itemId": 1067, "a3": FLAG_TARGET_CAN_COUNTER | 8, "label": "突击·典狱长", "enabled": True},
+                {"index": 1, "type": "target_monster", "itemId": 1023, "a3": 4, "label": "突击·魔法茶壶", "enabled": True},
+                {"index": 2, "type": "skip_challenge", "itemId": 0, "label": "退出突击门", "enabled": True},
+            ],
+        }
+        r_p, _, _, _ = apply_ux_guard(pursuit_f, [0.5, 0.5, 0.5])
+        self.assertEqual(r_p[0]["itemId"], 1023)
+
+        # 4) FillingStation final-turn Boss kill override skips star-up stop
+        late_fill = {
+            "kind": "FillingStation",
+            "round": 16,
+            "self": {"seatIndex": 2, "teamRole": "dps", "heroId": 125, "hp": 11, "maxHp": 13, "gold": 25, "level": 2, "nextStarGold": 25},
+            "pve": {"progress": 16, "progressLimit": 17, "bossRevealed": True, "bossHpRatio": 0.15, "selfBossDist": 3},
+            "actions": [
+                {"index": 0, "type": "stop_upgrade", "label": "停留升星", "enabled": True},
+                {"index": 1, "type": "continue_move", "label": "继续前进", "enabled": True},
+            ],
+        }
+        r_f, g_f, _, _ = apply_ux_guard(late_fill, [5.0, -1.0])
+        self.assertTrue(g_f)
+        self.assertEqual(r_f[0]["type"], "continue_move")
+
+        # 5) Moses dual-100%-survival dodge preference for passive ATK stacking
+        moses_dd = {
+            "kind": "FightDefendDodge",
+            "round": 3,
+            "self": {"seatIndex": 2, "teamRole": "dps", "heroId": 125, "hp": 11, "maxHp": 11, "def": 2, "mosesPassiveStacks": 0},
+            "fight": {"dodgeAvail": True, "mosesZeroMark": False, "oppAtkMin": 3, "oppAtkMax": 3, "revealedDie": 1, "selfDefMin": 2, "selfDefMax": 2},
+            "actions": [
+                {"index": 0, "type": "defend", "label": "防御", "enabled": True},
+                {"index": 1, "type": "dodge", "label": "闪避", "enabled": True},
+            ],
+        }
+        r_m, _, _, _ = apply_ux_guard(moses_dd, [2.0, 0.0])
+        self.assertEqual(r_m[0]["type"], "dodge")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

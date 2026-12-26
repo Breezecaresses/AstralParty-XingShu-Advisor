@@ -1194,11 +1194,15 @@ namespace XingShu.OfflinePve.Plugin
             int hand = self.cardContainer?._HandCards != null ? self.cardContainer._HandCards.Count : 0;
             int diff = PveManager.Current?.PveConfig != null ? PveManager.Current.PveConfig.DifficultyIndex : 0;
 
+            int seat = PveCoop.ActiveSeat;
+            string teamRole = seat < 2 ? "support" : "dps";
             var sb = new StringBuilder(1024);
             sb.Append("{\"schemaVersion\":2,\"kind\":\"").Append(kind)
               .Append("\",\"round\":").Append(round)
               .Append(",\"modeId\":10,\"arenaId\":82016,\"difficulty\":").Append(diff)
-              .Append(",\"self\":{\"heroId\":").Append(hid)
+              .Append(",\"self\":{\"seatIndex\":").Append(seat)
+              .Append(",\"teamRole\":\"").Append(teamRole)
+              .Append("\",\"heroId\":").Append(hid)
               .Append(",\"hp\":").Append(hp).Append(",\"maxHp\":").Append(maxHp)
               .Append(",\"atk\":").Append(atk).Append(",\"def\":").Append(def)
               .Append(",\"gold\":").Append(gold).Append(",\"level\":").Append(level)

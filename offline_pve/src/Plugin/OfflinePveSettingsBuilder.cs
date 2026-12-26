@@ -125,7 +125,7 @@ namespace XingShu.OfflinePve.Plugin
                 12, NumericAccent, TextAnchor.MiddleLeft, FontStyle.Bold);
             PlaceStretchTop(_squadSummaryText.rectTransform, 110f, 22f, 40f);
 
-            string[] shortSquads = { "疯狂摩西队", "法核速推队", "经典协同队" };
+            string[] shortSquads = { "稳健破绽队", "商奶双核队", "产金过牌队", "易伤爆发队" };
             for (int i = 0; i < shortSquads.Length; i++)
             {
                 int sIdx = i;
@@ -136,8 +136,8 @@ namespace XingShu.OfflinePve.Plugin
                         _config.PresetSquadIndex = sIdx;
                         _config.Save();
                         Sync();
-                    }, 152f, 30f, 12);
-                PlaceTopLeft(sb.GetComponent<RectTransform>(), new Vector2(20f + i * 162f, -136f), new Vector2(152f, 30f));
+                    }, 116f, 30f, 12);
+                PlaceTopLeft(sb.GetComponent<RectTransform>(), new Vector2(20f + i * 124f, -136f), new Vector2(116f, 30f));
             }
 
             _boostToggle = AddToggle(cfgCard, "BoostToggle",

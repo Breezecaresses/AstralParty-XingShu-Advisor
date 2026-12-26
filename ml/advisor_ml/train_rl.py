@@ -1,24 +1,28 @@
 """
-Unified 3-Stage Offline RL Trainer for XingShu Advisor v2 (EntityPointerActorCriticV2).
+Unified 3-Stage Offline RL Trainer for XingShu Advisor v2 (Role-Aware 2-Support + 2-DPS Stability Edition).
 
 Stages:
-  Stage 0 — Multi-Kind Behavioral Cloning (BC) Warmup:
-      Distills Phase 1 expert trajectories across ALL 9 DecisionKinds + Value Head calibration.
-  Stage 1 — Iterative Headless 82016 Self-Play PPO + BC Anchor + Dual Value Head:
-      Runs mixed Normal (D0) & Crazy (D3) 82016 episodes with live policy exploration,
-      computes capped milestone rewards + GAE, and updates with Clipped PPO + Entropy + Value.
-  Stage 2 (Optional) — Real In-Game Offline 82016 AWR Fine-Tuning:
-      Loads `--ingame-episodes` JSONL collected by XingShu.OfflinePve.dll and refines with AWR.
+  Stage 0 — Multi-Kind Role-Aware Behavioral Cloning (BC) Warmup:
+      Distills 2-Support (Seats 1-2) + 2-DPS (Seats 3-4) stability trajectories across ALL 9 DecisionKinds
+      + Value Head calibration on both canonical squads and random 2-Sup/2-DPS compositions.
+  Stage 1 — Iterative Crazy-Focused Self-Play PPO + Stability Value Head:
+      Runs Crazy (D3, 85%) + Normal (D0, 15%) 82016 self-play episodes with live exploration,
+      capped stability-first milestone shaping + GAE, and updates with Clipped PPO + BC Anchor + Entropy.
+      Tracks the best checkpoint on unseen Crazy D3 validation seeds (prioritizing WinRate & low Deaths).
+  Stage 2 (Optional) — Real In-Game Offline 82016 AWR Fine-Tuning.
   Arena Evaluation & Export:
-      Benchmarks RandomLegal vs Phase1Heuristic vs RL ONNX v2 vs RL ONNX v2 + UXGuard on
-      fixed unseen seeds (D0 Normal & D3 Crazy), verifies ONNX numerical parity (<1e-4),
-      and exports `ml/data/models/advisor_pointer_v2.onnx` + `metrics_v2.json`.
+      Benchmarks RandomLegal vs Phase1Heuristic vs RL_ONNX_v2 (raw) vs RL_ONNX_v2 + UXGuard on:
+        - D0 Normal (canonical squads)
+        - D3 Crazy Canonical (200 unseen seeds across 6 canonical 2-Sup + 2-DPS squads)
+        - D3 Crazy Random Stress (100 unseen seeds with randomized 2-Sup + 2-DPS squads)
+      Verifies ONNX dynamic-K numerical parity and exports `advisor_pointer_v2.onnx` + `metrics_v2.json`.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import random
 import time
 from pathlib import Path
 from typing import Any
@@ -38,7 +42,48 @@ from .sim_82016 import (
     Phase1HeuristicPolicy,
     RandomLegalPolicy,
     Sim82016,
+    sample_random_2sup_2dps_squad,
 )
+from .ux_guard import apply_ux_guard
+
+
+class GuardedExpertPolicy(BaseSimPolicy):
+    """Stability-first expert teacher combining Phase1RoleHeuristic + UXGuard v3."""
+
+    name = "phase1_role_uxguard"
+
+    def __init__(self, catalog: PriorCatalog, epsilon: float = 0.0):
+        self.base = Phase1HeuristicPolicy(catalog, epsilon=0.0)
+        self.epsilon = epsilon
+
+    def select_action(
+        self,
+        frame: dict[str, Any],
+        rng: random.Random,
+        explore: bool = False,
+    ) -> tuple[int, list[float], float]:
+        actions = frame.get("actions") or []
+        n = len(actions)
+        if n == 0:
+            return 0, [], 0.5
+        scores = self.base.score_actions(frame)
+        ranked, _, _, _ = apply_ux_guard(frame, scores)
+        probs = [0.0] * n
+        for item in ranked:
+            idx = int(item["index"])
+            if 0 <= idx < n:
+                probs[idx] = float(item["prob"])
+        best = int(ranked[0]["index"])
+        if explore and self.epsilon > 0.0 and rng.random() < self.epsilon:
+            legal = [i for i, a in enumerate(actions) if bool(a.get("enabled", True))]
+            if len(legal) > 1:
+                r = rng.random()
+                acc = 0.0
+                for i in legal:
+                    acc += probs[i]
+                    if r <= acc:
+                        return i, probs, 0.5
+        return best, probs, 0.5
 
 DEFAULT_MODEL_V2_PATH = Path(__file__).resolve().parent.parent / "data" / "models" / "advisor_pointer_v2.onnx"
 DEFAULT_NPZ_V2_PATH = Path(__file__).resolve().parent.parent / "data" / "models" / "advisor_pointer_v2.npz"
@@ -52,15 +97,22 @@ def _evaluate_arena(
     difficulty: int,
     n_games: int,
     seed_offset: int,
-) -> dict[str, float]:
+    random_squads: bool = False,
+) -> dict[str, Any]:
     wins = 0
+    zero_death_wins = 0
     rounds = []
     clues = []
     stars = []
+    dps_stars = []
+    transfers = []
     deaths = []
     brier_terms = []
+    squad_stats: dict[str, list[int]] = {}
+    sq_rng = random.Random(seed_offset + 99991)
+
     for i in range(n_games):
-        squad = DEFAULT_SQUADS[i % len(DEFAULT_SQUADS)]
+        squad = sample_random_2sup_2dps_squad(sq_rng) if random_squads else DEFAULT_SQUADS[i % len(DEFAULT_SQUADS)]
         ep = sim.run_episode(
             policy=policy,
             difficulty=difficulty,
@@ -72,22 +124,38 @@ def _evaluate_arena(
         out = ep["outcome"]
         w = 1.0 if out["win"] else 0.0
         wins += int(out["win"])
+        if out["win"] and out["teamDeaths"] == 0:
+            zero_death_wins += 1
         rounds.append(out["finalRound"])
         clues.append(out["cluesCollected"])
         stars.append(out["teamAvgLevel"])
+        dps_stars.append(out.get("dpsAvgLevel", out["teamAvgLevel"]))
+        transfers.append(out.get("supportTransfers", 0))
         deaths.append(out["teamDeaths"])
+        if not random_squads:
+            sk = ",".join(str(x) for x in squad)
+            st = squad_stats.setdefault(sk, [0, 0])
+            st[0] += int(out["win"])
+            st[1] += 1
         for st in ep["steps"]:
             vp = float(st.get("valuePred", 0.5))
             brier_terms.append((vp - w) ** 2)
-    return {
+
+    res: dict[str, Any] = {
         "games": n_games,
         "winRate": round(wins / max(1, n_games), 4),
+        "zeroDeathWinRate": round(zero_death_wins / max(1, n_games), 4),
         "avgRound": round(float(np.mean(rounds)) if rounds else 0.0, 2),
         "avgClues": round(float(np.mean(clues)) if clues else 0.0, 2),
         "avgTeamStar": round(float(np.mean(stars)) if stars else 0.0, 2),
+        "avgDpsStar": round(float(np.mean(dps_stars)) if dps_stars else 0.0, 2),
+        "avgTransfers": round(float(np.mean(transfers)) if transfers else 0.0, 2),
         "avgDeaths": round(float(np.mean(deaths)) if deaths else 0.0, 2),
         "valueBrier": round(float(np.mean(brier_terms)) if brier_terms else 0.25, 4),
     }
+    if squad_stats:
+        res["bySquad"] = {k: round(v[0] / max(1, v[1]), 4) for k, v in squad_stats.items()}
+    return res
 
 
 def _train_epochs(
@@ -167,9 +235,7 @@ def verify_onnx_v2_parity(net: EntityPointerActorCriticV2, onnx_path: Path) -> d
 
     np_logits, np_wp = net.forward(s, a, m)
     sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-    t0 = time.perf_counter()
     ort_logits, ort_wp = sess.run(["logits", "win_prob"], {"state_feat": s, "action_feats": a, "action_mask": m})
-    # Single-frame latency benchmark
     t1 = time.perf_counter()
     for _ in range(50):
         sess.run(["logits", "win_prob"], {"state_feat": s[:1], "action_feats": a[:1], "action_mask": m[:1]})
@@ -191,10 +257,13 @@ def verify_onnx_v2_parity(net: EntityPointerActorCriticV2, onnx_path: Path) -> d
 
 
 def run_training_pipeline(
-    bc_episodes: int = 80,
-    ppo_iters: int = 4,
-    ppo_episodes_per_iter: int = 60,
-    arena_games: int = 40,
+    bc_episodes: int = 160,
+    ppo_iters: int = 8,
+    ppo_episodes_per_iter: int = 100,
+    arena_games: int = 200,
+    random_stress_games: int = 100,
+    d_model: int = 64,
+    v_hid: int = 48,
     ingame_episodes_path: Path | None = None,
     out_onnx: Path = DEFAULT_MODEL_V2_PATH,
     out_npz: Path = DEFAULT_NPZ_V2_PATH,
@@ -206,22 +275,27 @@ def run_training_pipeline(
     catalog = PriorCatalog.load(DEFAULT_PRIORS_PATH)
     sim = Sim82016(rules, catalog)
     np_rng = np.random.default_rng(seed)
+    py_rng = random.Random(seed)
 
-    expert = Phase1HeuristicPolicy(catalog, epsilon=0.12)
+    expert = GuardedExpertPolicy(catalog, epsilon=0.06)
     expert_eval = Phase1HeuristicPolicy(catalog, epsilon=0.0)
+    expert_teacher = GuardedExpertPolicy(catalog, epsilon=0.0)
     rand_pol = RandomLegalPolicy()
 
-    net = EntityPointerActorCriticV2(d_model=48, v_hid=32, seed=seed)
+    net = EntityPointerActorCriticV2(d_model=d_model, v_hid=v_hid, seed=seed)
     opt = AdamWOptimizer(net.params, lr=2.5e-3, weight_decay=1e-4, grad_clip=1.0)
 
-    print(f"[train_rl] Initialized EntityPointerActorCriticV2 ({net.num_params():,} params)")
+    print(f"[train_rl] Initialized Role-Aware EntityPointerActorCriticV2 (d={d_model}, vh={v_hid}, {net.num_params():,} params)")
 
-    # ==================== Stage 0: Multi-Kind BC Warmup ====================
-    print(f"[Stage 0] Rolling out {bc_episodes} Phase-1 expert 82016 episodes (D0 & D3 mix)...")
+    # ==================== Stage 0: Role-Aware Multi-Kind BC Warmup ====================
+    print(f"[Stage 0] Rolling out {bc_episodes} Role-Aware 2-Sup/2-DPS expert episodes (90% D3 Crazy, 45% Random squads)...")
     bc_eps = []
+    elite_win_eps = []
+    bc_d3_wins = 0
+    bc_d3_cnt = 0
     for i in range(bc_episodes):
-        diff = 0 if (i % 4 == 0) else 3
-        squad = DEFAULT_SQUADS[i % len(DEFAULT_SQUADS)]
+        diff = 0 if (i % 10 == 0) else 3
+        squad = sample_random_2sup_2dps_squad(py_rng) if (i % 9 in (2, 4, 6, 8)) else DEFAULT_SQUADS[i % len(DEFAULT_SQUADS)]
         ep = sim.run_episode(
             policy=expert,
             difficulty=diff,
@@ -229,71 +303,119 @@ def run_training_pipeline(
             seed=seed * 100 + i,
             explore=True,
             record_steps=True,
-            expert_labeler=expert_eval,
+            expert_labeler=expert_teacher,
         )
         bc_eps.append(ep)
+        if diff == 3:
+            bc_d3_cnt += 1
+            bc_d3_wins += int(ep["outcome"]["win"])
+            if ep["outcome"]["win"] and ep["outcome"]["teamDeaths"] == 0 and len(elite_win_eps) < 60:
+                elite_win_eps.append(ep)
 
     bc_data = build_training_tensors(bc_eps, catalog, balance_kinds=True)
     bc_steps = int(bc_data["state"].shape[0])
-    print(f"[Stage 0] Collected {bc_steps} multi-kind decision steps; running BC + Value warmup...")
+    print(f"[Stage 0] Collected {bc_steps} steps (expert D3 rollout WR={bc_d3_wins}/{bc_d3_cnt}={bc_d3_wins/max(1,bc_d3_cnt):.1%}, elite0D={len(elite_win_eps)}); running BC + Value warmup...")
     s0_metrics = _train_epochs(
-        net, opt, bc_data, mode="bc", epochs=12, batch_size=256, lr=3e-3,
-        bc_coef=1.0, v_coef=0.6, ent_coef=0.005, rng=np_rng
+        net, opt, bc_data, mode="bc", epochs=16, batch_size=256, lr=3e-3,
+        bc_coef=1.0, v_coef=0.65, ent_coef=0.003, rng=np_rng
     )
     per_kind_bc = _per_kind_accuracy(net, bc_data)
     print(f"[Stage 0] Done: {s0_metrics} | per-kind acc={per_kind_bc}")
 
-    # ==================== Stage 1: Iterative Self-Play PPO ====================
-    ppo_history: list[dict[str, Any]] = []
+    # Evaluate Stage 0 BC baseline on unseen validation set right away!
+    val_raw0 = NeuralV2Policy(net, catalog, use_ux_guard=False, name="val_raw0")
+    val_grd0 = NeuralV2Policy(net, catalog, use_ux_guard=True, name="val_grd0")
+    v_raw0 = _evaluate_arena(sim, val_raw0, difficulty=3, n_games=60, seed_offset=91000, random_squads=False)
+    v_grd0 = _evaluate_arena(sim, val_grd0, difficulty=3, n_games=60, seed_offset=91000, random_squads=False)
+    v_rnd0 = _evaluate_arena(sim, val_grd0, difficulty=3, n_games=40, seed_offset=92000, random_squads=True)
     best_net = net.clone()
-    best_score = -1.0
+    best_score = (
+        0.40 * v_grd0["winRate"]
+        + 0.35 * v_raw0["winRate"]
+        + 0.25 * v_rnd0["winRate"]
+        - 0.05 * v_grd0["avgDeaths"]
+        - 0.08 * v_grd0["valueBrier"]
+    )
+    print(
+        f"[Stage 0 Val] valRaw={v_raw0['winRate']:.1%} valGuard={v_grd0['winRate']:.1%} "
+        f"valRand={v_rnd0['winRate']:.1%} deaths={v_grd0['avgDeaths']:.2f} brier={v_grd0['valueBrier']:.4f}"
+    )
+
+    # ==================== Stage 1: Iterative Crazy D3 Self-Play PPO + Elite Replay ====================
+    ppo_history: list[dict[str, Any]] = []
 
     for it in range(1, ppo_iters + 1):
-        roll_pol = NeuralV2Policy(net, catalog, use_ux_guard=False, temperature=0.85, name=f"ppo_it{it}")
+        temp = max(0.40, 0.78 - 0.05 * (it - 1))
+        roll_raw = NeuralV2Policy(net, catalog, use_ux_guard=False, temperature=temp, name=f"ppo_raw_it{it}")
+        roll_grd = NeuralV2Policy(net, catalog, use_ux_guard=True, temperature=temp, name=f"ppo_grd_it{it}")
         eps = []
         wins_it = 0
+        deaths_it = 0
         for j in range(ppo_episodes_per_iter):
-            diff = 0 if (j % 4 == 0) else 3
-            squad = DEFAULT_SQUADS[(it * 7 + j) % len(DEFAULT_SQUADS)]
+            diff = 0 if (j % 10 == 0) else 3
+            squad = sample_random_2sup_2dps_squad(py_rng) if (j % 9 in (2, 4, 6, 8)) else DEFAULT_SQUADS[(it * 5 + j) % len(DEFAULT_SQUADS)]
+            # Mix 65% raw neural exploration + 35% UXGuard-aligned self-play for tight neural/guard synergy
+            rpol = roll_grd if (j % 3 == 0) else roll_raw
             ep = sim.run_episode(
-                policy=roll_pol,
+                policy=rpol,
                 difficulty=diff,
                 squad=squad,
                 seed=seed * 1000 + it * 1000 + j,
                 explore=True,
                 record_steps=True,
-                expert_labeler=expert_eval,
+                expert_labeler=expert_teacher,
             )
             eps.append(ep)
             wins_it += int(ep["outcome"]["win"])
+            deaths_it += int(ep["outcome"]["teamDeaths"])
+            if diff == 3 and ep["outcome"]["win"] and ep["outcome"]["teamDeaths"] == 0:
+                if len(elite_win_eps) < 80:
+                    elite_win_eps.append(ep)
+                else:
+                    elite_win_eps[py_rng.randrange(len(elite_win_eps))] = ep
 
-        ppo_data = build_training_tensors(eps, catalog, balance_kinds=True)
-        lr_it = 1.5e-3 * (0.88 ** (it - 1))
+        # Anchor PPO batch with a small elite 0-death D3 replay slice to prevent rare-kind forgetting
+        replay_slice = py_rng.sample(elite_win_eps, min(20, len(elite_win_eps))) if elite_win_eps else []
+        ppo_data = build_training_tensors(eps + replay_slice, catalog, balance_kinds=True)
+        lr_it = 1.2e-3 * (0.88 ** (it - 1))
+        bc_c = max(0.14, 0.28 - 0.02 * (it - 1))
         m_it = _train_epochs(
             net, opt, ppo_data, mode="ppo", epochs=4, batch_size=256, lr=lr_it,
-            bc_coef=0.18, v_coef=0.55, ent_coef=0.012, rng=np_rng
+            bc_coef=bc_c, v_coef=0.65, ent_coef=0.007, rng=np_rng
         )
-        # Quick validation on fixed seeds (12 games D0 + 12 games D3)
-        val_pol = NeuralV2Policy(net, catalog, use_ux_guard=False, name="val")
-        v_d0 = _evaluate_arena(sim, val_pol, difficulty=0, n_games=12, seed_offset=90000)
-        v_d3 = _evaluate_arena(sim, val_pol, difficulty=3, n_games=12, seed_offset=91000)
-        comb = 0.5 * v_d0["winRate"] + 0.5 * v_d3["winRate"]
+        # Larger unseen Crazy D3 validation (60 canonical + 40 random 2-Sup/2-DPS) for low-variance selection!
+        val_raw = NeuralV2Policy(net, catalog, use_ux_guard=False, name="val_raw")
+        val_grd = NeuralV2Policy(net, catalog, use_ux_guard=True, name="val_grd")
+        v_raw = _evaluate_arena(sim, val_raw, difficulty=3, n_games=60, seed_offset=91000, random_squads=False)
+        v_grd = _evaluate_arena(sim, val_grd, difficulty=3, n_games=60, seed_offset=91000, random_squads=False)
+        v_rnd = _evaluate_arena(sim, val_grd, difficulty=3, n_games=40, seed_offset=92000, random_squads=True)
+        comb = (
+            0.40 * v_grd["winRate"]
+            + 0.35 * v_raw["winRate"]
+            + 0.25 * v_rnd["winRate"]
+            - 0.05 * v_grd["avgDeaths"]
+            - 0.08 * v_grd["valueBrier"]
+        )
         if comb >= best_score:
             best_score = comb
             best_net = net.clone()
         rec = {
             "iter": it,
             "rolloutWinRate": round(wins_it / max(1, ppo_episodes_per_iter), 4),
+            "rolloutAvgDeaths": round(deaths_it / max(1, ppo_episodes_per_iter), 3),
             "steps": int(ppo_data["state"].shape[0]),
-            "valD0WinRate": v_d0["winRate"],
-            "valD3WinRate": v_d3["winRate"],
+            "valD3RawWR": v_raw["winRate"],
+            "valD3GuardWR": v_grd["winRate"],
+            "valD3RandGuardWR": v_rnd["winRate"],
+            "valD3GuardDeaths": v_grd["avgDeaths"],
+            "valD3Brier": v_grd["valueBrier"],
             **m_it,
         }
         ppo_history.append(rec)
         print(
-            f"[Stage 1 Iter {it}/{ppo_iters}] rolloutWR={rec['rolloutWinRate']:.1%} "
-            f"valD0={v_d0['winRate']:.1%} valD3={v_d3['winRate']:.1%} "
-            f"loss={m_it['total_loss']:.4f} vLoss={m_it['v_loss']:.4f} ent={m_it['entropy']:.3f}"
+            f"[Stage 1 Iter {it}/{ppo_iters}] rollWR={rec['rolloutWinRate']:.1%} "
+            f"valRaw={v_raw['winRate']:.1%} valGuard={v_grd['winRate']:.1%} valRand={v_rnd['winRate']:.1%} "
+            f"deaths={v_grd['avgDeaths']:.2f} brier={v_grd['valueBrier']:.4f} vLoss={m_it['v_loss']:.4f}"
         )
 
     net = best_net
@@ -307,7 +429,7 @@ def run_training_pipeline(
             if ig_data["state"].shape[0] > 0:
                 m_s2 = _train_epochs(
                     net, opt, ig_data, mode="awr", epochs=6, batch_size=128, lr=8e-4,
-                    bc_coef=0.10, v_coef=0.50, ent_coef=0.008, rng=np_rng
+                    bc_coef=0.12, v_coef=0.50, ent_coef=0.008, rng=np_rng
                 )
                 stage2_info = {"used": True, "episodes": len(ig_eps), "steps": int(ig_data["state"].shape[0]), "metrics": m_s2}
                 print(f"[Stage 2 AWR] Fine-tuned on {len(ig_eps)} real in-game episodes ({ig_data['state'].shape[0]} steps): {m_s2}")
@@ -318,33 +440,38 @@ def run_training_pipeline(
     parity = verify_onnx_v2_parity(net, out_onnx)
     print(f"[Export] Saved {out_onnx} ({parity['modelBytes']:,} B, latency={parity['singleFrameLatencyMs']:.3f} ms, validDiff={parity['maxValidLogitDiff']:.2e})")
 
-    # Save a compact sample of simulator episodes for reproducibility
     save_episodes_jsonl(bc_eps[:10], DEFAULT_SIM_EPISODES_PATH, append=False)
 
-    # ==================== Fixed-Seed Arena Benchmark ====================
-    print(f"[Arena] Running fixed-seed benchmark ({arena_games} games each on D0 Normal & D3 Crazy)...")
+    # ==================== Large-Scale Unseen Arena Benchmark ====================
+    print(f"[Arena] Running unseen benchmarks (D0={min(60, arena_games)}, D3_Canonical={arena_games}, D3_Random={random_stress_games})...")
     rl_raw_pol = NeuralV2Policy(net, catalog, use_ux_guard=False, name="rl_v2_raw")
     rl_guard_pol = NeuralV2Policy(net, catalog, use_ux_guard=True, name="rl_v2_uxguard")
 
-    arena: dict[str, Any] = {"D0_Normal": {}, "D3_Crazy": {}}
-    for diff_key, diff_id, s_off in [("D0_Normal", 0, 50000), ("D3_Crazy", 3, 60000)]:
+    arena: dict[str, Any] = {"D0_Normal": {}, "D3_Crazy_Canonical": {}, "D3_Crazy_Random2Sup2Dps": {}}
+    bench_suites = [
+        ("D0_Normal", 0, min(60, arena_games), 50000, False),
+        ("D3_Crazy_Canonical", 3, arena_games, 60000, False),
+        ("D3_Crazy_Random2Sup2Dps", 3, random_stress_games, 70000, True),
+    ]
+    for suite_key, diff_id, n_g, s_off, is_rand in bench_suites:
         for label, pol in [
             ("RandomLegal", rand_pol),
-            ("Phase1Heuristic", expert_eval),
-            ("RL_ONNX_v2", rl_raw_pol),
+            ("Phase1RoleHeuristic", expert_eval),
+            ("RL_ONNX_v2_Raw", rl_raw_pol),
             ("RL_ONNX_v2_UXGuard", rl_guard_pol),
         ]:
-            arena[diff_key][label] = _evaluate_arena(sim, pol, diff_id, arena_games, s_off)
-            res = arena[diff_key][label]
+            arena[suite_key][label] = _evaluate_arena(sim, pol, diff_id, n_g, s_off, random_squads=is_rand)
+            res = arena[suite_key][label]
             print(
-                f"  [{diff_key}] {label:20s}: winRate={res['winRate']:.1%} "
-                f"avgRound={res['avgRound']:.1f} clues={res['avgClues']:.1f} "
-                f"star={res['avgTeamStar']:.2f} deaths={res['avgDeaths']:.2f} brier={res['valueBrier']:.4f}"
+                f"  [{suite_key:23s}] {label:20s}: WR={res['winRate']:.1%} (0-death={res['zeroDeathWinRate']:.1%}) "
+                f"R={res['avgRound']:.1f} clues={res['avgClues']:.1f} star={res['avgTeamStar']:.2f} "
+                f"dpsStar={res['avgDpsStar']:.2f} tx={res['avgTransfers']:.1f} deaths={res['avgDeaths']:.2f} brier={res['valueBrier']:.4f}"
             )
 
     per_kind_final = _per_kind_accuracy(net, bc_data)
     report = {
         "schemaVersion": 2,
+        "roleScheme": "P1-P2 Support / P3-P4 DPS",
         "params": net.num_params(),
         "wallSeconds": round(time.perf_counter() - t_start, 2),
         "stage0_bc": {"episodes": bc_episodes, "steps": bc_steps, "metrics": s0_metrics, "perKindAcc": per_kind_bc},
@@ -361,16 +488,19 @@ def run_training_pipeline(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Train XingShu Advisor v2 Actor-Critic RL model offline.")
-    parser.add_argument("--bc-episodes", type=int, default=80)
-    parser.add_argument("--ppo-iters", type=int, default=4)
-    parser.add_argument("--ppo-episodes", type=int, default=60)
-    parser.add_argument("--arena-games", type=int, default=40)
+    parser = argparse.ArgumentParser(description="Train Role-Aware 2-Sup/2-DPS XingShu Advisor v2 RL model offline.")
+    parser.add_argument("--bc-episodes", type=int, default=160)
+    parser.add_argument("--ppo-iters", type=int, default=8)
+    parser.add_argument("--ppo-episodes", type=int, default=100)
+    parser.add_argument("--arena-games", type=int, default=200)
+    parser.add_argument("--random-stress-games", type=int, default=100)
+    parser.add_argument("--d-model", type=int, default=64)
+    parser.add_argument("--v-hid", type=int, default=48)
     parser.add_argument("--ingame-episodes", type=Path, default=None)
     parser.add_argument("--out-onnx", type=Path, default=DEFAULT_MODEL_V2_PATH)
     parser.add_argument("--out-npz", type=Path, default=DEFAULT_NPZ_V2_PATH)
     parser.add_argument("--out-metrics", type=Path, default=DEFAULT_METRICS_V2_PATH)
-    parser.add_argument("--eval-only", action="store_true", help="Evaluate existing out-npz/out-onnx checkpoint without retraining.")
+    parser.add_argument("--eval-only", action="store_true")
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args()
 
@@ -382,35 +512,30 @@ def main() -> int:
         if not args.out_onnx.exists():
             net.export_onnx(args.out_onnx)
         parity = verify_onnx_v2_parity(net, args.out_onnx)
-        print(f"[Parity] {args.out_onnx} ({parity['modelBytes']:,} B, latency={parity['singleFrameLatencyMs']:.3f} ms, validDiff={parity['maxValidLogitDiff']:.2e}, wpDiff={parity['maxWinProbDiff']:.2e})")
+        print(f"[Parity] {args.out_onnx} ({parity['modelBytes']:,} B, latency={parity['singleFrameLatencyMs']:.3f} ms)")
         rand_pol = RandomLegalPolicy()
         expert_eval = Phase1HeuristicPolicy(catalog, epsilon=0.0)
         rl_raw_pol = NeuralV2Policy(net, catalog, use_ux_guard=False, name="rl_v2_raw")
         rl_guard_pol = NeuralV2Policy(net, catalog, use_ux_guard=True, name="rl_v2_uxguard")
-        arena: dict[str, Any] = {"D0_Normal": {}, "D3_Crazy": {}}
-        for diff_key, diff_id, s_off in [("D0_Normal", 0, 50000), ("D3_Crazy", 3, 60000)]:
+        arena: dict[str, Any] = {"D0_Normal": {}, "D3_Crazy_Canonical": {}, "D3_Crazy_Random2Sup2Dps": {}}
+        for suite_key, diff_id, n_g, s_off, is_rand in [
+            ("D0_Normal", 0, min(60, args.arena_games), 50000, False),
+            ("D3_Crazy_Canonical", 3, args.arena_games, 60000, False),
+            ("D3_Crazy_Random2Sup2Dps", 3, args.random_stress_games, 70000, True),
+        ]:
             for label, pol in [
                 ("RandomLegal", rand_pol),
-                ("Phase1Heuristic", expert_eval),
-                ("RL_ONNX_v2", rl_raw_pol),
+                ("Phase1RoleHeuristic", expert_eval),
+                ("RL_ONNX_v2_Raw", rl_raw_pol),
                 ("RL_ONNX_v2_UXGuard", rl_guard_pol),
             ]:
-                arena[diff_key][label] = _evaluate_arena(sim, pol, diff_id, args.arena_games, s_off)
-                res = arena[diff_key][label]
+                arena[suite_key][label] = _evaluate_arena(sim, pol, diff_id, n_g, s_off, random_squads=is_rand)
+                res = arena[suite_key][label]
                 print(
-                    f"  [{diff_key}] {label:20s}: winRate={res['winRate']:.1%} "
-                    f"avgRound={res['avgRound']:.1f} clues={res['avgClues']:.1f} "
-                    f"star={res['avgTeamStar']:.2f} deaths={res['avgDeaths']:.2f} brier={res['valueBrier']:.4f}"
+                    f"  [{suite_key:23s}] {label:20s}: WR={res['winRate']:.1%} (0-death={res['zeroDeathWinRate']:.1%}) "
+                    f"R={res['avgRound']:.1f} clues={res['avgClues']:.1f} star={res['avgTeamStar']:.2f} "
+                    f"dpsStar={res['avgDpsStar']:.2f} tx={res['avgTransfers']:.1f} deaths={res['avgDeaths']:.2f} brier={res['valueBrier']:.4f}"
                 )
-        report = {
-            "schemaVersion": 2,
-            "params": net.num_params(),
-            "onnxParity": parity,
-            "arena": arena,
-        }
-        args.out_metrics.parent.mkdir(parents=True, exist_ok=True)
-        args.out_metrics.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"[OK] Saved arena metrics -> {args.out_metrics}")
         return 0
 
     run_training_pipeline(
@@ -418,6 +543,9 @@ def main() -> int:
         ppo_iters=args.ppo_iters,
         ppo_episodes_per_iter=args.ppo_episodes,
         arena_games=args.arena_games,
+        random_stress_games=args.random_stress_games,
+        d_model=args.d_model,
+        v_hid=args.v_hid,
         ingame_episodes_path=args.ingame_episodes,
         out_onnx=args.out_onnx,
         out_npz=args.out_npz,

@@ -1,6 +1,6 @@
 """
-Canonical zero-PII Episode JSONL I/O, Capped Milestone Reward Shaping, GAE,
-and Balanced Multi-Kind Training Batch Builder shared by:
+Canonical zero-PII Episode JSONL I/O, Stability-First Role-Aware Milestone Reward Shaping,
+GAE, and Balanced Multi-Kind Training Batch Builder shared by:
   - sim_82016.py (headless self-play episodes)
   - XingShu.OfflinePve.dll (real in-game offline 82016 episodes)
 """
@@ -58,8 +58,12 @@ def compute_episode_rewards_and_gae(
     """
     Computes (advantages [T], returns_01 [T], target_win [T]) for an episode.
 
-    Milestone shaping is strictly capped in [-0.60, +0.60] total per episode so
-    terminal win (+1.0) / loss (-1.0) ALWAYS dominates optimization!
+    Stability-first shaping:
+      - Heavily penalizes hero deaths (-0.16/death -> protects Boss Progress clock!)
+      - Rewards Clues (+0.06), Missions (+0.05), DPS Star-Ups (+0.04), Support ATM funding (+0.03),
+        and Revealed-Boss damage (+0.35 * dhp / bmax).
+      - Strictly capped in [-0.65, +0.65] total per episode so terminal win (+1.0) / loss (-1.0)
+        ALWAYS dominates optimization!
     """
     steps = episode.get("steps") or []
     T = len(steps)
@@ -69,7 +73,9 @@ def compute_episode_rewards_and_gae(
 
     outcome = episode.get("outcome") or {}
     win = 1.0 if bool(outcome.get("win", False)) else 0.0
-    terminal_r = 1.0 if win > 0.5 else -1.0
+    deaths_final = int(outcome.get("teamDeaths", 0))
+    # Stability bonus for clean 0-death victory, penalty for messy deaths
+    terminal_r = (1.10 if deaths_final == 0 else 0.92) if win > 0.5 else -1.05
 
     rewards = np.zeros((T,), dtype=np.float64)
     shaping_total = 0.0
@@ -82,13 +88,15 @@ def compute_episode_rewards_and_gae(
             dr += 0.06 * max(0, int(snap.get("clues", 0)) - int(prev_snap.get("clues", 0)))
             dr += 0.05 * max(0, int(snap.get("missions", 0)) - int(prev_snap.get("missions", 0)))
             dr += 0.03 * max(0, int(snap.get("teamStars", 0)) - int(prev_snap.get("teamStars", 0)))
-            dr -= 0.08 * max(0, int(snap.get("deaths", 0)) - int(prev_snap.get("deaths", 0)))
+            dr += 0.02 * max(0, int(snap.get("dpsStars", 0)) - int(prev_snap.get("dpsStars", 0)))
+            dr += 0.025 * max(0, int(snap.get("transfers", 0)) - int(prev_snap.get("transfers", 0)))
+            dr -= 0.16 * max(0, int(snap.get("deaths", 0)) - int(prev_snap.get("deaths", 0)))
             if snap.get("bossRevealed") and prev_snap.get("bossRevealed"):
                 bmax = max(1, int(snap.get("bossMaxHp", 1)))
                 dhp = max(0, int(prev_snap.get("bossHp", 0)) - int(snap.get("bossHp", 0)))
-                dr += 0.25 * (dhp / float(bmax))
-            # Enforce cumulative shaping cap in [-0.60, +0.60]
-            new_tot = max(-0.60, min(0.60, shaping_total + dr))
+                dr += 0.35 * (dhp / float(bmax))
+            # Enforce cumulative shaping cap in [-0.65, +0.65]
+            new_tot = max(-0.65, min(0.65, shaping_total + dr))
             rewards[t] = new_tot - shaping_total
             shaping_total = new_tot
         prev_snap = snap
@@ -106,7 +114,6 @@ def compute_episode_rewards_and_gae(
         adv[t] = last_gae
 
     raw_returns = adv + vals
-    # Map discounted return from [-1.6, +1.6] smoothly into [0, 1] for Value Head Huber target
     returns_01 = np.clip(0.5 + 0.35 * raw_returns, 0.0, 1.0).astype(np.float32)
     target_win = np.full((T,), win, dtype=np.float32)
     return adv.astype(np.float32), returns_01, target_win
@@ -174,14 +181,12 @@ def build_training_tensors(
             "weights": np.zeros((0,), dtype=np.float32),
         }
 
-    # Normalize advantages globally across batch
     adv_arr = np.array(advs, dtype=np.float32)
     adv_std = float(np.std(adv_arr))
     if adv_std > 1e-5:
         adv_arr = (adv_arr - float(np.mean(adv_arr))) / (adv_std + 1e-6)
     adv_arr = np.clip(adv_arr, -4.0, 4.0)
 
-    # Per-kind sqrt inverse-frequency balancing so rare kinds (FillingStation, TargetSelect, MoveDice) aren't drowned
     w_arr = np.ones((n,), dtype=np.float32)
     if balance_kinds:
         counts: dict[str, int] = {}

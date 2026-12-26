@@ -50,6 +50,8 @@ namespace XingShu.Advisor.Protocol
 
     public sealed class HeroSnapshot
     {
+        public int SeatIndex = -1;     // 0-3 in 4-seat PVE (0-1 Support, 2-3 DPS); -1 if unknown
+        public string TeamRole = "";   // "support" | "dps" | ""
         public int HeroId;
         public string HeroName = "";
         public int Hp;
@@ -255,6 +257,8 @@ namespace XingShu.Advisor.Protocol
         {
             if (h == null) { sb.Append("null"); return; }
             sb.Append("{\"heroId\":"); sb.Append(h.HeroId);
+            if (h.SeatIndex >= 0) { sb.Append(",\"seatIndex\":"); sb.Append(h.SeatIndex); }
+            if (!string.IsNullOrEmpty(h.TeamRole)) { sb.Append(",\"teamRole\":\""); AppendEscaped(sb, h.TeamRole); sb.Append('"'); }
             sb.Append(",\"hp\":"); sb.Append(h.Hp);
             sb.Append(",\"maxHp\":"); sb.Append(h.MaxHp);
             sb.Append(",\"atk\":"); sb.Append(h.Atk);

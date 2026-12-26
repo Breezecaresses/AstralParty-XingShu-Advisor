@@ -1430,6 +1430,16 @@ namespace XingShu.Advisor.Scanners
 
             snap.HeroId = heroId;
             snap.HeroName = ChipPriorCatalog.GetHeroName(heroId);
+            try
+            {
+                int seat = self.player.ChangeSlot >= 0 ? self.player.ChangeSlot : self.player.Slot;
+                if (seat >= 0 && seat < 4)
+                {
+                    snap.SeatIndex = seat;
+                    snap.TeamRole = seat < 2 ? "support" : "dps";
+                }
+            }
+            catch { }
 
             var room = logic?.room?.curRoomInfo;
             try
