@@ -21,12 +21,23 @@ namespace XingShu.Advisor.Scanners
         public readonly Dictionary<int, GObject> ActionTargets = new Dictionary<int, GObject>(12);
     }
 
+    public sealed class BoardTurnScanContext
+    {
+        public BoardTurnSnapshot Snapshot;
+        public GComponent BattleContainer;
+        public GComponent HandContainer;
+        public readonly Dictionary<string, GObject> NativeTargets = new Dictionary<string, GObject>(12);
+    }
+
     /// <summary>
-    /// Strictly read-only public-state scanner for Astral Party decision windows.
+    /// Strictly read-only public-state scanner for Astral Party modal decision windows
+    /// AND live main-board turns (hand cards, skill readiness, move button, monsters, 1..6 landing radar).
     /// Enumerates UIManager.propUpWindows safely without ever calling lazy window getters.
     /// </summary>
     public static class GameStateReader
     {
+        private static readonly DateTime UnixEpochUtc = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
         private static readonly FieldInfo PropUpWindowsField =
             typeof(UIManager).GetField("propUpWindows", BindingFlags.Instance | BindingFlags.Public);
 
@@ -57,8 +68,37 @@ namespace XingShu.Advisor.Scanners
         private static readonly FieldInfo FightDodgeNoAvailField =
             typeof(FightWindow).GetField("dodgeNoAvailable", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
+        private static readonly FieldInfo HandPanelCardListField =
+            typeof(HandCardPanel).GetField("cardItemList", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+        public static bool TryGetBattleContext(out GComponent battleRoot, out long roomId)
+        {
+            battleRoot = null;
+            roomId = 0L;
+            if (!SimpleSingletonProvider<SceneManager>.hasInstance
+                || SimpleSingletonProvider<SceneManager>.inst.currentType == null
+                || SimpleSingletonProvider<SceneManager>.inst.currentType.Value != SceneType.Battle
+                || !SimpleSingletonProvider<GameLogicManager>.hasInstance)
+            {
+                return false;
+            }
+            var logic = SimpleSingletonProvider<GameLogicManager>.inst;
+            var ui = logic.battle?.battleInfo?.UIObject;
+            if (ui == null || ui.isDisposed || !ui.visible || !ui.onStage || ui.width < 320f || ui.height < 240f)
+            {
+                return false;
+            }
+            battleRoot = ui;
+            roomId = logic.room?.curRoomInfo?.Id ?? 0L;
+            return true;
+        }
+
         public static ScanContext ScanActiveDecision(AdvisorConfig cfg)
         {
+            if (!SimpleSingletonProvider<UIManager>.hasInstance || !SimpleSingletonProvider<GameLogicManager>.hasInstance)
+            {
+                return null;
+            }
             var uiMgr = SimpleSingletonProvider<UIManager>.inst;
             var logic = SimpleSingletonProvider<GameLogicManager>.inst;
             if (uiMgr == null || logic == null || logic.battle == null) return null;
@@ -110,6 +150,362 @@ namespace XingShu.Advisor.Scanners
             return null;
         }
 
+        public static BoardTurnScanContext ScanBoardTurn(AdvisorConfig cfg)
+        {
+            if (!TryGetBattleContext(out GComponent battleRoot, out _)) return null;
+            var logic = SimpleSingletonProvider<GameLogicManager>.inst;
+            var battle = logic?.battle;
+            var self = battle?.GetSelfPlayerData();
+            if (self == null || self.player == null || self.characterType != CharacterType.Hero) return null;
+
+            var room = logic.room?.curRoomInfo;
+            long selfId = self.player.Id;
+            long curActorId = battle.curPlayerId;
+
+            var handPanel = battle.handCard;
+            var handUi = handPanel?.UIObject;
+            bool canMoveNow = handUi?.btn_Move != null && handUi.btn_Move.visible && handUi.btn_Move.touchable && !handUi.btn_Move.grayed;
+            bool canUseSkillNow = handUi?.com_Skill?.btn_Skill != null
+                && handUi.com_Skill.btn_Skill.visible
+                && handUi.com_Skill.btn_Skill.touchable
+                && !handUi.com_Skill.btn_Skill.grayed;
+            bool isMyTurn = curActorId == selfId || canMoveNow;
+
+            var snap = new BoardTurnSnapshot
+            {
+                Round = room != null ? room.Round : 1,
+                ModeId = room != null ? (int)room.MapType : 0,
+                IsMyTurn = isMyTurn,
+                CanMoveNow = canMoveNow,
+                CanUseSkillNow = canUseSkillNow,
+                Self = ReadSelfHero(self),
+            };
+
+            var ctx = new BoardTurnScanContext
+            {
+                Snapshot = snap,
+                BattleContainer = battleRoot,
+                HandContainer = handUi,
+            };
+
+            if (handUi?.btn_Move != null && canMoveNow)
+            {
+                ctx.NativeTargets["move"] = handUi.btn_Move;
+            }
+            if (handUi?.com_Skill?.btn_Skill != null && canUseSkillNow)
+            {
+                ctx.NativeTargets["skill"] = handUi.com_Skill.btn_Skill;
+            }
+
+            // Collect live hand cards and match UIHandCard_Button_Card controls
+            var handButtonsByCardId = new Dictionary<int, GObject>();
+            try
+            {
+                if (handPanel != null && HandPanelCardListField?.GetValue(handPanel) is IList btnList)
+                {
+                    for (int i = 0; i < btnList.Count; i++)
+                    {
+                        var btn = btnList[i] as UIHandCard_Button_Card;
+                        if (btn == null || btn.isDisposed || !btn.visible || btn.CardData?.Config == null) continue;
+                        int cid = btn.CardData.Config.Id;
+                        if (!handButtonsByCardId.ContainsKey(cid)) handButtonsByCardId[cid] = btn;
+                    }
+                }
+            }
+            catch { }
+
+            try
+            {
+                var hand = self.cardContainer?._HandCards;
+                if (hand != null)
+                {
+                    for (int i = 0; i < hand.Count; i++)
+                    {
+                        var cd = hand[i];
+                        if (cd?.Config == null || cd.Config.Id <= 0) continue;
+                        int cid = cd.Config.Id;
+                        int ctype = (int)cd.Config.CardType;
+                        int cost = cd.BattleCost >= 0 ? cd.BattleCost : cd.Config.Cost;
+                        int role = ctype == 1 ? 1 : (ctype == 2 ? 2 : 5);
+                        float baseVal = 0.55f;
+                        string cname = ChipPriorCatalog.GetCardName(cid);
+                        if (ChipPriorCatalog.TryGetCard(cid, out var cmeta))
+                        {
+                            role = cmeta.Role;
+                            baseVal = cmeta.BaseValue;
+                            if (!string.IsNullOrEmpty(cmeta.Name)) cname = cmeta.Name;
+                        }
+
+                        bool playable = isMyTurn && ctype != 1 && ctype != 2 && cd.Config.IsPlayable;
+                        snap.HandCards.Add(new BoardHandCardInfo
+                        {
+                            SlotIndex = i,
+                            CardId = cid,
+                            Name = cname,
+                            CardType = ctype,
+                            Cost = cost,
+                            Role = role,
+                            BaseValue = baseVal,
+                            IsPlayableNow = playable,
+                        });
+                        if (handButtonsByCardId.TryGetValue(cid, out GObject cardObj))
+                        {
+                            ctx.NativeTargets["card:" + i] = cardObj;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // Build board adjacency & BFS distances from self's standLand
+            var landMgr = SimpleSingletonProvider<LandManager>.inst;
+            var standLand = self.CharacterInst?.standLand;
+            var adj = BuildAdjacency(landMgr);
+            var distMap = (standLand != null && adj.Count > 0)
+                ? ComputeBfsDistances(adj, standLand.Id, 24)
+                : new Dictionary<int, int>();
+
+            // Collect live monsters, teammates, and active actor name (zero PII — hero/monster names only)
+            var monsterByLand = new Dictionary<int, (float hp, float atk)>();
+            var allyLands = new HashSet<int>();
+            var hazardLands = CollectHazardLands(battle);
+
+            if (battle.PlayerDatas != null)
+            {
+                for (int i = 0; i < battle.PlayerDatas.Count; i++)
+                {
+                    var p = battle.PlayerDatas[i];
+                    if (p?.player == null) continue;
+                    int hp = p.Property?.HP != null ? p.Property.HP.Value : 0;
+                    int maxHp = p.Property != null && p.Property.maxHP > 0 ? p.Property.maxHP : hp;
+                    bool alive = hp > 0;
+                    int nid = p.CharacterInst?.standLand != null ? p.CharacterInst.standLand.Id : p.player.NodeId;
+
+                    if (p.player.Id == curActorId && curActorId != selfId)
+                    {
+                        snap.ActiveActorName = ResolveActorDisplayName(p);
+                    }
+
+                    if (p.characterType == CharacterType.Monster && alive)
+                    {
+                        int atk = p.Property?.ATK != null ? p.Property.ATK.Value : 2;
+                        int def = p.Property?.DEF != null ? p.Property.DEF.Value : 0;
+                        bool canCounter = p.Property?.Counter == null || p.Property.Counter.Value;
+                        int dist = (nid >= 0 && distMap.TryGetValue(nid, out int d)) ? d : 99;
+                        if (nid >= 0) monsterByLand[nid] = (hp, atk);
+
+                        snap.Monsters.Add(new BoardMonsterInfo
+                        {
+                            MonsterConfigId = p.player.characterConfig != null ? p.player.characterConfig.Id : 0,
+                            Name = ResolveActorDisplayName(p),
+                            Hp = hp,
+                            MaxHp = Math.Max(hp, maxHp),
+                            Atk = atk,
+                            Def = def,
+                            CanCounter = canCounter,
+                            DistanceSteps = dist,
+                            LandId = nid,
+                        });
+                    }
+                    else if (p.characterType == CharacterType.Hero && p.player.Id != selfId)
+                    {
+                        if (alive && nid >= 0) allyLands.Add(nid);
+                        int hid = p.player.Hero != null && p.player.Hero.HeroId > 0
+                            ? p.player.Hero.HeroId
+                            : (p.player.characterConfig != null ? p.player.characterConfig.Id : 0);
+                        snap.Teammates.Add(new BoardTeammateInfo
+                        {
+                            HeroId = hid,
+                            HeroName = ChipPriorCatalog.GetHeroName(hid),
+                            Hp = hp,
+                            MaxHp = Math.Max(1, maxHp),
+                            Gold = p.Property?.gold != null ? p.Property.gold.Value : 0,
+                            HandCount = p.cardContainer?._HandCards != null ? p.cardContainer._HandCards.Count : 0,
+                            IsAlive = alive,
+                        });
+                    }
+                }
+            }
+
+            // Compute 1..6 normal dice landing outlook (with ExtraMovePoint applied!)
+            if (standLand != null && adj.Count > 0 && landMgr?.NodeDict != null)
+            {
+                List<int> firstForward = ResolveFirstForward(self, standLand);
+                int extraMove = snap.Self.ExtraMovePoint;
+                int maxEff = Math.Max(6, 6 + extraMove);
+                var byStep = MoveRouteScorer.EnumerateReachableByStep(adj, standLand.Id, firstForward, Math.Min(16, maxEff));
+
+                for (int face = 1; face <= 6; face++)
+                {
+                    int eff = Math.Max(1, face + extraMove);
+                    string bestLabel = "普通格";
+                    int bestLand = -1;
+                    int bestFlags = 0;
+                    float bestMHp = 0f, bestMAtk = 0f;
+                    double bestUtil = double.NegativeInfinity;
+
+                    if (byStep.TryGetValue(eff, out var dests) && dests != null && dests.Count > 0)
+                    {
+                        bool hasFork = dests.Count > 1;
+                        for (int k = 0; k < dests.Count; k++)
+                        {
+                            int lid = dests[k];
+                            landMgr.NodeDict.TryGetValue(lid, out UnitLand land);
+                            string rawName = land != null ? land._RunTimeLandType.ToString() : "Tile";
+                            int flags = hasFork ? MoveRouteScorer.FlagHasFork : 0;
+                            float mHp = 0f, mAtk = 0f;
+                            if (monsterByLand.TryGetValue(lid, out var m))
+                            {
+                                flags |= MoveRouteScorer.FlagHasMonster;
+                                mHp = m.hp;
+                                mAtk = m.atk;
+                            }
+                            if (hazardLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasHazard;
+                            if (allyLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasAlly;
+
+                            double u = MoveRouteScorer.EvaluateTileUtility(rawName, flags, mHp, mAtk, snap.Self, snap.Round, out _);
+                            if (u > bestUtil)
+                            {
+                                bestUtil = u;
+                                bestLand = lid;
+                                bestLabel = LocalizeLandType(rawName);
+                                bestFlags = flags;
+                                bestMHp = mHp;
+                                bestMAtk = mAtk;
+                            }
+                        }
+                    }
+
+                    snap.DicePreviews.Add(new BoardDicePreview
+                    {
+                        DiceFace = face,
+                        EffectiveSteps = eff,
+                        BestLandId = bestLand,
+                        TileLabel = bestLabel,
+                        Flags = bestFlags,
+                        MonsterHp = bestMHp,
+                        MonsterAtk = bestMAtk,
+                    });
+                }
+            }
+
+            var sig = new StringBuilder("BOARD|");
+            sig.Append(snap.Round).Append('|').Append(isMyTurn ? 1 : 0).Append('|')
+               .Append(canMoveNow ? 1 : 0).Append('|').Append(canUseSkillNow ? 1 : 0).Append('|')
+               .Append(snap.Self.Hp).Append('/').Append(snap.Self.MaxHp).Append('|')
+               .Append(snap.Self.Gold).Append('|').Append(snap.Self.HandCount).Append('|')
+               .Append(standLand != null ? standLand.Id : -1).Append('|')
+               .Append(snap.Monsters.Count).Append('|').Append(curActorId);
+            snap.Signature = sig.ToString();
+
+            return ctx;
+        }
+
+        private static string ResolveActorDisplayName(BattlePlayerData p)
+        {
+            if (p?.player == null) return "角色";
+            if (p.player.characterConfig != null)
+            {
+                try
+                {
+                    string name = CharacterHandle.GetCharacterName(p.player.characterConfig.Id, p.player.characterConfig.CharacterType);
+                    if (!string.IsNullOrEmpty(name)) return name;
+                }
+                catch { }
+            }
+            if (p.characterType == CharacterType.Hero && p.player.Hero != null && p.player.Hero.HeroId > 0)
+            {
+                return ChipPriorCatalog.GetHeroName(p.player.Hero.HeroId);
+            }
+            return p.characterType == CharacterType.Monster ? "怪物" : "队友";
+        }
+
+        private static Dictionary<int, List<int>> BuildAdjacency(LandManager landMgr)
+        {
+            var adj = new Dictionary<int, List<int>>(landMgr?.NodeDict != null ? landMgr.NodeDict.Count : 0);
+            if (landMgr?.NodeDict == null) return adj;
+            foreach (var kv in landMgr.NodeDict)
+            {
+                UnitLand land = kv.Value;
+                if (land == null || land.Disable) continue;
+                var list = new List<int>(land.AdjacencyLandIds != null ? land.AdjacencyLandIds.Count : 0);
+                if (land.AdjacencyLandIds != null)
+                {
+                    for (int i = 0; i < land.AdjacencyLandIds.Count; i++) list.Add(land.AdjacencyLandIds[i]);
+                }
+                adj[kv.Key] = list;
+            }
+            return adj;
+        }
+
+        private static Dictionary<int, int> ComputeBfsDistances(Dictionary<int, List<int>> adj, int startId, int maxDepth)
+        {
+            var dist = new Dictionary<int, int>(64);
+            if (!adj.ContainsKey(startId)) return dist;
+            var q = new Queue<int>();
+            dist[startId] = 0;
+            q.Enqueue(startId);
+            while (q.Count > 0)
+            {
+                int cur = q.Dequeue();
+                int d = dist[cur];
+                if (d >= maxDepth) continue;
+                if (!adj.TryGetValue(cur, out var nexts) || nexts == null) continue;
+                for (int i = 0; i < nexts.Count; i++)
+                {
+                    int nxt = nexts[i];
+                    if (!dist.ContainsKey(nxt) && adj.ContainsKey(nxt))
+                    {
+                        dist[nxt] = d + 1;
+                        q.Enqueue(nxt);
+                    }
+                }
+            }
+            return dist;
+        }
+
+        private static List<int> ResolveFirstForward(BattlePlayerData self, UnitLand standLand)
+        {
+            List<int> firstForward = null;
+            var character = self?.CharacterInst;
+            if (character != null && character.fromLandId >= 0)
+            {
+                try
+                {
+                    var cand = standLand.CanSelectedLandId(character.fromLandId);
+                    if (cand != null && cand.Count > 0) firstForward = new List<int>(cand);
+                }
+                catch { }
+            }
+            if ((firstForward == null || firstForward.Count == 0) && self?.player?.FrontIds != null && self.player.FrontIds.Count > 0)
+            {
+                firstForward = new List<int>(self.player.FrontIds);
+            }
+            return firstForward;
+        }
+
+        private static HashSet<int> CollectHazardLands(BattleLogic battle)
+        {
+            var hazardLands = new HashSet<int>();
+            try
+            {
+                var summonDict = battle?.summon?._landSummonDict;
+                if (summonDict != null)
+                {
+                    foreach (var kv in summonDict)
+                    {
+                        var lbd = kv.Value;
+                        if (lbd != null && lbd.LandId >= 0 && (lbd.FinishSummon || (lbd.buffData != null && lbd.buffData.KeepRound != 0)))
+                        {
+                            hazardLands.Add(lbd.LandId);
+                        }
+                    }
+                }
+            }
+            catch { }
+            return hazardLands;
+        }
+
         private static T FindShownWindow<T>(UIManager manager) where T : BaseWindow
         {
             if (manager == null || PropUpWindowsField == null) return null;
@@ -125,12 +521,10 @@ namespace XingShu.Advisor.Scanners
             return null;
         }
 
-        private static readonly DateTime UnixEpochUtc = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-
         private static DecisionFrame CreateBaseFrame(GameLogicManager logic, BattlePlayerData self, DecisionKind kind)
         {
             var room = logic.room?.curRoomInfo;
-            var frame = new DecisionFrame
+            return new DecisionFrame
             {
                 Kind = kind,
                 Round = room != null ? room.Round : 0,
@@ -140,7 +534,6 @@ namespace XingShu.Advisor.Scanners
                 TimestampMs = (long)(DateTime.UtcNow - UnixEpochUtc).TotalMilliseconds,
                 Self = ReadSelfHero(self),
             };
-            return frame;
         }
 
         private static int ReadOptionalInt(object obj, params string[] names)
@@ -409,6 +802,7 @@ namespace XingShu.Advisor.Scanners
                 IsMonsterOpponent = opp != null && opp.characterType == CharacterType.Monster,
                 OpponentCanCounter = opp?.Property?.Counter != null ? opp.Property.Counter.Value : !fight.fightBack,
                 OpponentHeroOrMonsterId = opp?.player?.characterConfig != null ? opp.player.characterConfig.Id : 0,
+                OpponentName = opp != null ? ResolveActorDisplayName(opp) : "对手",
                 OpponentHp = opp?.Property?.HP != null ? opp.Property.HP.Value : 5,
                 OpponentMaxHp = opp?.Property != null && opp.Property.maxHP > 0 ? opp.Property.maxHP : 5,
                 OpponentAtkMin = isAttacker ? fight.defenderInfo.MinAtk : fight.attackerInfo.MinAtk,
@@ -532,42 +926,15 @@ namespace XingShu.Advisor.Scanners
             if (listDice == null || listDice.numChildren <= 0) return null;
 
             var landMgr = SimpleSingletonProvider<LandManager>.inst;
-            var character = self.CharacterInst;
-            var standLand = character?.standLand;
+            var standLand = self.CharacterInst?.standLand;
             if (landMgr?.NodeDict == null || standLand == null) return null;
 
-            // Build adjacency graph & live board entities
-            var adj = new Dictionary<int, List<int>>(landMgr.NodeDict.Count);
-            foreach (var kv in landMgr.NodeDict)
-            {
-                UnitLand land = kv.Value;
-                if (land == null || land.Disable) continue;
-                var list = new List<int>(land.AdjacencyLandIds != null ? land.AdjacencyLandIds.Count : 0);
-                if (land.AdjacencyLandIds != null)
-                {
-                    for (int i = 0; i < land.AdjacencyLandIds.Count; i++) list.Add(land.AdjacencyLandIds[i]);
-                }
-                adj[kv.Key] = list;
-            }
-
-            List<int> firstForward = null;
-            if (character.fromLandId >= 0)
-            {
-                try
-                {
-                    var cand = standLand.CanSelectedLandId(character.fromLandId);
-                    if (cand != null && cand.Count > 0) firstForward = new List<int>(cand);
-                }
-                catch { }
-            }
-            if ((firstForward == null || firstForward.Count == 0) && self.player.FrontIds != null && self.player.FrontIds.Count > 0)
-            {
-                firstForward = new List<int>(self.player.FrontIds);
-            }
+            var adj = BuildAdjacency(landMgr);
+            List<int> firstForward = ResolveFirstForward(self, standLand);
 
             var monsterByLand = new Dictionary<int, (float hp, float atk)>();
             var allyLands = new HashSet<int>();
-            var hazardLands = new HashSet<int>();
+            var hazardLands = CollectHazardLands(logic.battle);
             long selfId = self.player.Id;
 
             if (logic.battle.PlayerDatas != null)
@@ -590,22 +957,6 @@ namespace XingShu.Advisor.Scanners
                     }
                 }
             }
-            try
-            {
-                var summonDict = logic.battle.summon?._landSummonDict;
-                if (summonDict != null)
-                {
-                    foreach (var kv in summonDict)
-                    {
-                        var lbd = kv.Value;
-                        if (lbd != null && lbd.LandId >= 0 && (lbd.FinishSummon || (lbd.buffData != null && lbd.buffData.KeepRound != 0)))
-                        {
-                            hazardLands.Add(lbd.LandId);
-                        }
-                    }
-                }
-            }
-            catch { }
 
             int maxDice = listDice.numChildren;
             var byStep = MoveRouteScorer.EnumerateReachableByStep(adj, standLand.Id, firstForward, maxDice);
@@ -618,7 +969,7 @@ namespace XingShu.Advisor.Scanners
             for (int i = 0; i < maxDice; i++)
             {
                 int dicePt = i + 1;
-                string bestTileLabel = "格子";
+                string bestTileLabel = "普通格";
                 int bestLandId = -1;
                 int bestTileType = 0;
                 int bestFlags = 0;
@@ -688,7 +1039,7 @@ namespace XingShu.Advisor.Scanners
             if (enumName.IndexOf("Pursuit", StringComparison.OrdinalIgnoreCase) >= 0) return "追击格";
             if (enumName.IndexOf("Gimmick", StringComparison.OrdinalIgnoreCase) >= 0) return "机关格";
             if (enumName.IndexOf("Mind", StringComparison.OrdinalIgnoreCase) >= 0) return "训练格";
-            return enumName;
+            return "普通格";
         }
 
         private static int ReadTupleInt(object tuple, string fieldName)

@@ -7,8 +7,9 @@ using XingShu.Advisor.Protocol;
 namespace XingShu.Advisor.Tests
 {
     /// <summary>
-    /// Standalone pure-C# test runner for Phase 1 tactical engine, exact combat probability math,
-    /// empirical Hero x Chip priors, shop economy scoring, move Expectimax, JSON codec, and UXGuard.
+    /// Standalone pure-C# test runner for Phase 1 tactical engine, BoardTurnAdvisor copilot,
+    /// exact combat probability math, empirical Hero x Chip priors, shop economy scoring,
+    /// move Expectimax, JSON codec, and UXGuard.
     /// </summary>
     internal static class AdvisorEngineTests
     {
@@ -25,6 +26,8 @@ namespace XingShu.Advisor.Tests
             Run("CombatChallengeLethalVsCounterRisk", TestCombatChallenge);
             Run("CombatBattleCardsSavesCardsWhenAlreadyLethal", TestCombatBattleCards);
             Run("MoveRouteBfsAndTileExpectimax", TestMoveRouteScoring);
+            Run("BoardTurnCopilotActiveTurnAndDiceRadar", TestBoardTurnActiveTurn);
+            Run("BoardTurnCopilotWaitingTurnThreatRadar", TestBoardTurnWaitingTurn);
             Run("JsonCodecSerializeAndSidecarReplyParse", TestJsonCodecAndSidecarReply);
             Run("UxGuardOverridesBadNeuralCombatChoice", TestUxGuardFusion);
             Run("DecisionRecorderPrivacyAndDedupe", TestDecisionRecorder);
@@ -129,7 +132,6 @@ namespace XingShu.Advisor.Tests
 
         private static void TestCombatDefendVsDodge()
         {
-            // Case A: Enemy revealed die=2, high ATK (base 14 + 2 = 16), our DEF=1..1 (+d6 -> max 7), our HP=4 -> defend is 100% lethal, dodge succeeds 4/6 = 66.7%!
             var lethalFrame = new DecisionFrame
             {
                 Kind = DecisionKind.FightDefendDodge,
@@ -156,7 +158,6 @@ namespace XingShu.Advisor.Tests
             Assert(resA.Top1 != null && resA.Top1.ActionType == "dodge", "Must recommend dodge when defend is 100% lethal");
             Assert(resA.Top1.GuardLocked, "Dodge should be GuardLocked when defend is 100% lethal");
 
-            // Case B: Attacker die=6 -> dodge impossible (0%) -> must recommend defend!
             lethalFrame.Fight.RevealedAttackerDie = 6;
             lethalFrame.Self.Hp = 20;
             lethalFrame.Fight.OpponentAtkMin = 4;
@@ -229,7 +230,6 @@ namespace XingShu.Advisor.Tests
 
         private static void TestMoveRouteScoring()
         {
-            // Small fork graph: 1 -> {2, 3}, 2 -> 4 (Relic), 3 -> 5 (Trap)
             var adj = new Dictionary<int, List<int>>
             {
                 [1] = new List<int> { 2, 3 },
@@ -259,6 +259,69 @@ namespace XingShu.Advisor.Tests
             Assert(res.Top1 != null && res.Top1.ItemId == 2, "Expected Relic tile (dice 2) as Top1, got " + res.Top1?.ItemId);
         }
 
+        private static void TestBoardTurnActiveTurn()
+        {
+            var snap = new BoardTurnSnapshot
+            {
+                Round = 1,
+                IsMyTurn = true,
+                CanMoveNow = true,
+                CanUseSkillNow = true,
+                Signature = "BOARD_ACTIVE_1",
+                Self = new HeroSnapshot { HeroId = 122, HeroName = "梅加斯", Hp = 9, MaxHp = 9, Atk = 3, Def = 3, Gold = 6, SkillCd = 0, HandCount = 5, HandLimit = 8 },
+                HandCards = new List<BoardHandCardInfo>
+                {
+                    new BoardHandCardInfo { SlotIndex = 0, CardId = 10030, Name = "轨道炮", CardType = 3, Role = 3, BaseValue = 0.86f, IsPlayableNow = true },
+                    new BoardHandCardInfo { SlotIndex = 1, CardId = 10001, Name = "攻击(中)", CardType = 1, Role = 1, BaseValue = 0.68f, IsPlayableNow = false },
+                    new BoardHandCardInfo { SlotIndex = 2, CardId = 10002, Name = "防御(中)", CardType = 2, Role = 2, BaseValue = 0.65f, IsPlayableNow = false },
+                },
+                Monsters = new List<BoardMonsterInfo>
+                {
+                    new BoardMonsterInfo { Name = "魔法茶壶", Hp = 12, MaxHp = 12, Atk = 2, Def = 0, DistanceSteps = 4, CanCounter = true },
+                    new BoardMonsterInfo { Name = "看守", Hp = 23, MaxHp = 23, Atk = 5, Def = 1, DistanceSteps = 6, CanCounter = true },
+                },
+                DicePreviews = new List<BoardDicePreview>
+                {
+                    new BoardDicePreview { DiceFace = 1, EffectiveSteps = 1, TileLabel = "普通格" },
+                    new BoardDicePreview { DiceFace = 2, EffectiveSteps = 2, TileLabel = "礼物格" },
+                    new BoardDicePreview { DiceFace = 3, EffectiveSteps = 3, TileLabel = "筹码格" },
+                    new BoardDicePreview { DiceFace = 4, EffectiveSteps = 4, TileLabel = "陷阱格", Flags = MoveRouteScorer.FlagHasHazard },
+                    new BoardDicePreview { DiceFace = 5, EffectiveSteps = 5, TileLabel = "商店格" },
+                    new BoardDicePreview { DiceFace = 6, EffectiveSteps = 6, TileLabel = "普通格" },
+                },
+            };
+
+            var plan = BoardTurnAdvisor.Evaluate(snap);
+            Assert(plan.PhaseLabel == "我的回合", "Expected active phase label, got " + plan.PhaseLabel);
+            Assert(plan.Steps.Count >= 2, "Expected multi-step active turn plan");
+            Assert(plan.DiceRadar.Count == 6 && plan.DiceRadar[2].IsBest, "Expected dice face 3 (筹码格) marked best in 1..6 radar");
+            Assert(plan.DiceRadar[3].IsDanger, "Expected dice face 4 (hazard) marked danger");
+            Assert(plan.MonsterRadar.Count == 2 && plan.MonsterRadar[0].Name == "魔法茶壶", "Monsters should sort by distance");
+        }
+
+        private static void TestBoardTurnWaitingTurn()
+        {
+            var snap = new BoardTurnSnapshot
+            {
+                Round = 4,
+                IsMyTurn = false,
+                CanMoveNow = false,
+                CanUseSkillNow = false,
+                ActiveActorName = "樱羽艾玛",
+                Signature = "BOARD_WAIT_1",
+                Self = new HeroSnapshot { HeroId = 113, HeroName = "姬梦枫", Hp = 4, MaxHp = 10, Atk = 3, Def = 1, Gold = 10, SkillCd = 2, HandCount = 4, HandLimit = 8 },
+                Monsters = new List<BoardMonsterInfo>
+                {
+                    new BoardMonsterInfo { Name = "看守", Hp = 20, MaxHp = 23, Atk = 8, Def = 1, DistanceSteps = 2, CanCounter = true },
+                },
+            };
+
+            var plan = BoardTurnAdvisor.Evaluate(snap);
+            Assert(plan.PhaseLabel.Contains("樱羽艾玛"), "Waiting turn should show active hero name");
+            Assert(plan.Steps.Count >= 1 && plan.Steps[0].IsAlert, "Nearby lethal monster should trigger high-threat alert");
+            Assert(plan.MonsterRadar[0].IsDanger, "Nearby high-ATK monster against 4 HP should be flagged danger");
+        }
+
         private static void TestJsonCodecAndSidecarReply()
         {
             var frame = new DecisionFrame
@@ -284,7 +347,6 @@ namespace XingShu.Advisor.Tests
 
         private static void TestUxGuardFusion()
         {
-            // Neural model mistakenly suggests Defend when Defend is 100% lethal and Dodge is 66.7%
             var frame = new DecisionFrame
             {
                 Kind = DecisionKind.FightDefendDodge,

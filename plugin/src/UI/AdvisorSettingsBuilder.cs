@@ -1,22 +1,48 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using XingShu.Advisor.Engine;
 using XingShu.Advisor.Scanners;
+using XingShuRuntime.UI;
 
 namespace XingShu.Advisor.UI
 {
     /// <summary>
-    /// Self-contained UnityEngine.UI settings view rendered inside XingShu Core Engine's
-    /// plugin settings container (zero dependency on internal XingShu.Runtime UI helpers).
+    /// Settings page built strictly with XingShu Core Engine v2's public
+    /// <see cref="XingShuCenterPluginHost"/> UI primitives so it renders natively
+    /// in BOTH Pure Glass (通透毛玻璃) and Native Game UI (原版 UI 皮肤) themes.
     /// </summary>
     public sealed class AdvisorSettingsBuilder
     {
+        // Match XingShuUITheme semantic tokens so XingShuGlassSkin auto-maps colors identically
+        // to built-in official views across both Light Native and Dark Glass themes.
+        private static readonly Color TextPrimary = new Color(0.13f, 0.12f, 0.17f, 1f);
+        private static readonly Color TextSecondary = new Color(0.35f, 0.32f, 0.40f, 1f);
+        private static readonly Color NumericAccent = new Color(0.87f, 0.04f, 0.43f, 1f);
+        private static readonly Color PositiveAccent = new Color(0.02f, 0.44f, 0.32f, 1f);
+
         private readonly AdvisorConfig _config;
         private readonly Func<AdvisorRuntimeLoop> _loopGetter;
-        private readonly List<Action> _syncCallbacks = new List<Action>();
-        private Text _statusLabel;
+
+        private bool _suppress;
+        private Text _statusText;
+        private Text _sidecarStatusText;
+        private Toggle _enabledToggle;
+        private Toggle _hudToggle;
+        private Toggle _badgesToggle;
+        private Toggle _lockToggle;
+        private Toggle _collapseToggle;
+        private Slider _scaleSlider;
+        private Text _scaleValueText;
+
+        private Toggle _boardTurnToggle;
+        private Toggle _chipToggle;
+        private Toggle _shopToggle;
+        private Toggle _combatToggle;
+        private Toggle _moveToggle;
+
+        private Toggle _onnxToggle;
+        private Toggle _recordToggle;
 
         public AdvisorSettingsBuilder(AdvisorConfig config, Func<AdvisorRuntimeLoop> loopGetter)
         {
@@ -27,170 +53,319 @@ namespace XingShu.Advisor.UI
         public void Build(GameObject root)
         {
             if (root == null) return;
-            _syncCallbacks.Clear();
 
-            var vlg = root.GetComponent<VerticalLayoutGroup>() ?? root.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
-            vlg.padding = new RectOffset(12, 12, 10, 12);
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
+            XingShuCenterPluginHost.CreatePageScrollContainer(root, "AdvisorScrollView", out GameObject content);
 
-            Font font = ResolveUiFont();
+            // =================================================================
+            // Card 1: Accent Feature Header Card (matches XingShuActionAssistView)
+            // =================================================================
+            GameObject headerCard = XingShuCenterPluginHost.CreateCard(content, "Card_AdvisorHeader", 118f, accentHeader: true);
 
-            // Header summary card
-            var headerCard = CreateCard(root.transform, new Color(0.11f, 0.14f, 0.20f, 0.90f));
-            AddText(headerCard.transform, font, "星枢战术顾问 (XingShu Advisor v0.1.0)", 16, FontStyle.Bold, new Color(0.98f, 0.84f, 0.42f, 1f));
-            AddText(headerCard.transform, font,
-                $"严格只读策略推荐（零自动点击 / 零改包）。内置全服 {ChipPriorCatalog.PriorMatchSampleCount} 场实测角色×筹码先验，可选挂载本地 Phase 2 ONNX 神经网络侧车。",
-                12, FontStyle.Normal, new Color(0.82f, 0.88f, 0.94f, 0.95f));
-            _statusLabel = AddText(headerCard.transform, font, "运行状态：初始化中...", 12, FontStyle.Bold, new Color(0.45f, 0.88f, 0.72f, 1f));
+            Text title = XingShuCenterPluginHost.CreateLabel(
+                headerCard, "Title",
+                "星枢战术顾问 v0.2 · 局内副驾驶与 AI 决策引擎",
+                18, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceTopLeft(title.rectTransform, new Vector2(20f, -12f), new Vector2(460f, 28f));
 
-            // Core feature toggles card
-            var featCard = CreateCard(root.transform, new Color(0.09f, 0.12f, 0.17f, 0.88f));
-            AddText(featCard.transform, font, "核心场景推荐（Phase 1 本地规则引擎）", 14, FontStyle.Bold, Color.white);
-            AddToggleRow(featCard.transform, font, "启用星枢战术顾问", () => _config.Enabled, v => { _config.Enabled = v; _config.Save(); });
-            AddToggleRow(featCard.transform, font, "原生界面 Top-K 徽章与高亮框", () => _config.ShowNativeBadges, v => { _config.ShowNativeBadges = v; _config.Save(); });
-            AddToggleRow(featCard.transform, font, "右上角可拖拽战术理由浮窗", () => _config.ShowHud, v => { _config.ShowHud = v; _config.Save(); });
-            AddToggleRow(featCard.transform, font, "筹码三选一推荐 & 刷新建议", () => _config.EnableChipAdvisor, v => { _config.EnableChipAdvisor = v; _config.Save(); });
-            AddToggleRow(featCard.transform, font, "商店购牌性价比推荐", () => _config.EnableShopAdvisor, v => { _config.EnableShopAdvisor = v; _config.Save(); });
-            AddToggleRow(featCard.transform, font, "战斗防/闪、挑战与战斗牌数学最优解", () => _config.EnableCombatAdvisor, v => { _config.EnableCombatAdvisor = v; _config.Save(); });
-            AddToggleRow(featCard.transform, font, "遥控骰子 / 岔路落点期望评分", () => _config.EnableMoveAdvisor, v => { _config.EnableMoveAdvisor = v; _config.Save(); });
+            _enabledToggle = XingShuCenterPluginHost.CreateToggle(
+                headerCard, "AdvisorEnabledToggle", "启用战术顾问", _config.Enabled,
+                v =>
+                {
+                    if (_suppress) return;
+                    _config.Enabled = v;
+                    if (v) _loopGetter?.Invoke()?.SetSessionHidden(false);
+                    _config.Save();
+                    Sync();
+                });
+            PlaceTopRight(_enabledToggle.GetComponent<RectTransform>(), new Vector2(-18f, -12f), new Vector2(168f, 34f));
 
-            // Phase 2 ONNX & recorder card
-            var mlCard = CreateCard(root.transform, new Color(0.09f, 0.12f, 0.17f, 0.88f));
-            AddText(mlCard.transform, font, "Phase 2 本地 ONNX 侧车与脱敏样本采集", 14, FontStyle.Bold, new Color(0.54f, 0.86f, 1f, 1f));
-            AddToggleRow(mlCard.transform, font, "连接本地 Phase 2 ONNX 推理侧车 (127.0.0.1:47820)",
-                () => _config.EnableOnnxSidecar,
+            Text subtitle = XingShuCenterPluginHost.CreateLabel(
+                headerCard, "Description",
+                $"严格只读策略建议（零自动点击 / 零改包）。内置全服 {ChipPriorCatalog.PriorMatchSampleCount} 场脱敏先验，支持局内副驾驶浮窗与 Phase 2 本地 ONNX 侧车。",
+                12, TextSecondary, TextAnchor.UpperLeft);
+            PlaceStretchTop(subtitle.rectTransform, 44f, 34f, 40f);
+
+            _statusText = XingShuCenterPluginHost.CreateLabel(
+                headerCard, "StatusText", "运行状态：待机",
+                12, PositiveAccent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceStretchTop(_statusText.rectTransform, 82f, 24f, 40f);
+
+            // =================================================================
+            // Card 2: In-Game Copilot UI (副驾驶界面) & Layout Controls
+            // =================================================================
+            GameObject copilotCard = XingShuCenterPluginHost.CreateCard(content, "Card_AdvisorCopilot", 286f, accentHeader: false);
+
+            Text copilotTitle = XingShuCenterPluginHost.CreateLabel(
+                copilotCard, "CopilotTitle",
+                "局内副驾驶界面（Copilot UI）",
+                16, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceTopLeft(copilotTitle.rectTransform, new Vector2(20f, -12f), new Vector2(300f, 26f));
+
+            Button resetLayoutBtn = XingShuCenterPluginHost.CreateButton(
+                copilotCard, "ResetCopilotPosBtn", "重置位置",
+                () =>
+                {
+                    _config.ResetCopilotLayout();
+                    _loopGetter?.Invoke()?.SetSessionHidden(false);
+                    Sync();
+                }, 92f, 30f, 12);
+            PlaceTopRight(resetLayoutBtn.GetComponent<RectTransform>(), new Vector2(-120f, -12f), new Vector2(92f, 30f));
+
+            Button resetAllBtn = XingShuCenterPluginHost.CreateButton(
+                copilotCard, "ResetAdvisorDefaultsBtn", "恢复默认",
+                () =>
+                {
+                    _config.ResetDefaults();
+                    _loopGetter?.Invoke()?.SetSessionHidden(false);
+                    Sync();
+                }, 94f, 30f, 12);
+            PlaceTopRight(resetAllBtn.GetComponent<RectTransform>(), new Vector2(-18f, -12f), new Vector2(94f, 30f));
+
+            _hudToggle = AddToggle(copilotCard, "CopilotVisibleToggle",
+                "对局中持续显示战术副驾驶操作面板（决策建议 / 局势雷达 / 快捷控制）",
+                50f, _config.ShowHud,
+                v => { _config.ShowHud = v; if (v) _loopGetter?.Invoke()?.SetSessionHidden(false); _config.Save(); });
+
+            _badgesToggle = AddToggle(copilotCard, "NativeBadgesToggle",
+                "在筹码 / 商店 / 战斗 / 遥控骰及手牌上叠加 Top-K 漫画贴纸徽章",
+                88f, _config.ShowNativeBadges,
+                v => { _config.ShowNativeBadges = v; _config.Save(); });
+
+            _lockToggle = AddToggle(copilotCard, "CopilotLockToggle",
+                "锁定副驾驶浮窗位置（关闭时可直接在对局内按住标题栏拖动）",
+                126f, _config.CopilotLocked,
+                v => { _config.CopilotLocked = v; _config.Save(); });
+
+            _collapseToggle = AddToggle(copilotCard, "CopilotCollapseToggle",
+                "折叠为单行战术胶囊条（点击面板标题栏 −/+ 可随时展开）",
+                164f, _config.CopilotCollapsed,
+                v => { _config.CopilotCollapsed = v; _config.Save(); });
+
+            AddSliderRow(
+                copilotCard,
+                "CopilotScale",
+                "副驾驶浮窗整体缩放（70%–145%）",
+                208f,
+                AdvisorConfig.MinScale,
+                AdvisorConfig.MaxScale,
+                _config.CopilotScale,
+                v =>
+                {
+                    float snapped = Mathf.Round(v * 20f) / 20f;
+                    _config.CopilotScale = snapped;
+                    _config.Save();
+                    Sync();
+                },
+                out _scaleSlider,
+                out _scaleValueText);
+
+            // =================================================================
+            // Card 3: Core Tactical Modules (Phase 1 Rules + Exact Math)
+            // =================================================================
+            GameObject scenesCard = XingShuCenterPluginHost.CreateCard(content, "Card_AdvisorScenes", 248f, accentHeader: false);
+
+            Text scenesTitle = XingShuCenterPluginHost.CreateLabel(
+                scenesCard, "ScenesTitle",
+                "核心战术推演场景（Phase 1 实时规则与精确数学）",
+                16, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceTopLeft(scenesTitle.rectTransform, new Vector2(20f, -12f), new Vector2(460f, 26f));
+
+            _boardTurnToggle = AddToggle(scenesCard, "BoardTurnToggle",
+                "主回合副驾驶（效果牌出牌时机 / 主动技能 / 1–6 点落点雷达 / 怪物威胁）",
+                50f, _config.EnableBoardTurnAdvisor,
+                v => { _config.EnableBoardTurnAdvisor = v; _config.Save(); });
+
+            _chipToggle = AddToggle(scenesCard, "ChipAdvisorToggle",
+                "筹码三选一推荐 & 刷新期望建议（融合角色亲和度与流派联动）",
+                88f, _config.EnableChipAdvisor,
+                v => { _config.EnableChipAdvisor = v; _config.Save(); });
+
+            _shopToggle = AddToggle(scenesCard, "ShopAdvisorToggle",
+                "商店购牌性价比、免费卡优先与星币经济评估",
+                126f, _config.EnableShopAdvisor,
+                v => { _config.EnableShopAdvisor = v; _config.Save(); });
+
+            _combatToggle = AddToggle(scenesCard, "CombatAdvisorToggle",
+                "战斗防/闪存活率、挑战击飞/反击风险与战斗牌边际收益",
+                164f, _config.EnableCombatAdvisor,
+                v => { _config.EnableCombatAdvisor = v; _config.Save(); });
+
+            _moveToggle = AddToggle(scenesCard, "MoveAdvisorToggle",
+                "遥控骰子 / 固定点数多岔路落点期望评分",
+                202f, _config.EnableMoveAdvisor,
+                v => { _config.EnableMoveAdvisor = v; _config.Save(); });
+
+            // =================================================================
+            // Card 4: Phase 2 ONNX Sidecar & Zero-PII Dataset Recorder
+            // =================================================================
+            GameObject mlCard = XingShuCenterPluginHost.CreateCard(content, "Card_AdvisorOnnx", 196f, accentHeader: false);
+
+            Text mlTitle = XingShuCenterPluginHost.CreateLabel(
+                mlCard, "OnnxTitle",
+                "Phase 2 本地 ONNX 神经网络侧车与脱敏样本采集",
+                16, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceTopLeft(mlTitle.rectTransform, new Vector2(20f, -12f), new Vector2(460f, 26f));
+
+            _onnxToggle = AddToggle(mlCard, "OnnxSidecarToggle",
+                $"连接本地 Phase 2 ONNX 指针网络侧车（{_config.SidecarHost}:{_config.SidecarPort}，离线自动回退规则）",
+                50f, _config.EnableOnnxSidecar,
                 v => { _config.EnableOnnxSidecar = v; _config.Save(); });
-            AddToggleRow(mlCard.transform, font, "记录脱敏决策帧到本地 decision_frames.jsonl（零 UID/昵称，供离线训练）",
-                () => _config.RecordDecisionFrames,
+
+            _recordToggle = AddToggle(mlCard, "RecordFramesToggle",
+                "录制脱敏决策帧到本地 decision_frames.jsonl（零 UID / 昵称 / 房间号）",
+                88f, _config.RecordDecisionFrames,
                 v => { _config.RecordDecisionFrames = v; _config.Save(); });
+
+            _sidecarStatusText = XingShuCenterPluginHost.CreateLabel(
+                mlCard, "SidecarStatus", "侧车状态：待机",
+                12, TextSecondary, TextAnchor.MiddleLeft);
+            PlaceStretchTop(_sidecarStatusText.rectTransform, 126f, 22f, 40f);
+
+            Button reconnectBtn = XingShuCenterPluginHost.CreateButton(
+                mlCard, "ReconnectSidecarBtn", "立即重连侧车",
+                () =>
+                {
+                    _loopGetter?.Invoke()?.ForceReconnectSidecar();
+                    Sync();
+                }, 126f, 30f, 12);
+            PlaceTopLeft(reconnectBtn.GetComponent<RectTransform>(), new Vector2(20f, -154f), new Vector2(126f, 30f));
+
+            Button togglePanelBtn = XingShuCenterPluginHost.CreateButton(
+                mlCard, "ToggleCopilotNowBtn", "唤出/隐藏局内副驾驶",
+                () =>
+                {
+                    _loopGetter?.Invoke()?.ToggleCopilotVisibility();
+                    Sync();
+                }, 160f, 30f, 12);
+            PlaceTopLeft(togglePanelBtn.GetComponent<RectTransform>(), new Vector2(158f, -154f), new Vector2(160f, 30f));
 
             Sync();
         }
 
         public void Sync()
         {
-            for (int i = 0; i < _syncCallbacks.Count; i++)
+            _suppress = true;
+            try
             {
-                try { _syncCallbacks[i](); } catch { }
-            }
-            if (_statusLabel != null)
-            {
+                SetToggle(_enabledToggle, _config.Enabled);
+                SetToggle(_hudToggle, _config.ShowHud);
+                SetToggle(_badgesToggle, _config.ShowNativeBadges);
+                SetToggle(_lockToggle, _config.CopilotLocked);
+                SetToggle(_collapseToggle, _config.CopilotCollapsed);
+                SetToggle(_boardTurnToggle, _config.EnableBoardTurnAdvisor);
+                SetToggle(_chipToggle, _config.EnableChipAdvisor);
+                SetToggle(_shopToggle, _config.EnableShopAdvisor);
+                SetToggle(_combatToggle, _config.EnableCombatAdvisor);
+                SetToggle(_moveToggle, _config.EnableMoveAdvisor);
+                SetToggle(_onnxToggle, _config.EnableOnnxSidecar);
+                SetToggle(_recordToggle, _config.RecordDecisionFrames);
+
+                if (_scaleSlider != null)
+                {
+                    _scaleSlider.SetValueWithoutNotify(_config.CopilotScale);
+                }
+                if (_scaleValueText != null)
+                {
+                    _scaleValueText.text = $"{Mathf.RoundToInt(_config.CopilotScale * 100f)}%";
+                }
+
                 var loop = _loopGetter != null ? _loopGetter() : null;
-                string st = loop != null ? loop.LiveStatusSummary : "待机";
-                _statusLabel.text = "运行状态：" + st;
+                if (_statusText != null)
+                {
+                    _statusText.text = "运行状态：" + (loop != null ? loop.LiveStatusSummary : "待机");
+                }
+                if (_sidecarStatusText != null)
+                {
+                    _sidecarStatusText.text = "侧车链路：" + (loop != null ? loop.SidecarStatusDetail : "未启用");
+                }
+            }
+            finally
+            {
+                _suppress = false;
             }
         }
 
-        private GameObject CreateCard(Transform parent, Color bgColor)
+        private Toggle AddToggle(GameObject card, string name, string label, float topY, bool initial, Action<bool> onChanged)
         {
-            var go = new GameObject("AdvisorCard", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            go.transform.SetParent(parent, false);
-            var img = go.GetComponent<Image>();
-            img.color = bgColor;
-            var vlg = go.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 6f;
-            vlg.padding = new RectOffset(14, 14, 10, 10);
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-            return go;
-        }
-
-        private Text AddText(Transform parent, Font font, string text, int size, FontStyle style, Color color)
-        {
-            var go = new GameObject("Label", typeof(RectTransform), typeof(Text), typeof(LayoutElement));
-            go.transform.SetParent(parent, false);
-            var t = go.GetComponent<Text>();
-            t.font = font;
-            t.fontSize = size;
-            t.fontStyle = style;
-            t.color = color;
-            t.text = text;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            return t;
-        }
-
-        private void AddToggleRow(Transform parent, Font font, string label, Func<bool> getter, Action<bool> setter)
-        {
-            var row = new GameObject("ToggleRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            row.transform.SetParent(parent, false);
-            var hlg = row.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 10f;
-            hlg.childAlignment = TextAnchor.MiddleLeft;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = false;
-
-            var le = row.GetComponent<LayoutElement>();
-            le.minHeight = 28f;
-
-            var btnGo = new GameObject("SwitchBtn", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
-            btnGo.transform.SetParent(row.transform, false);
-            var btnLe = btnGo.GetComponent<LayoutElement>();
-            btnLe.minWidth = 56f;
-            btnLe.preferredWidth = 56f;
-            btnLe.minHeight = 24f;
-
-            var btnImg = btnGo.GetComponent<Image>();
-            var btnTextGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
-            btnTextGo.transform.SetParent(btnGo.transform, false);
-            var rt = btnTextGo.GetComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-
-            var btnTxt = btnTextGo.GetComponent<Text>();
-            btnTxt.font = font;
-            btnTxt.fontSize = 12;
-            btnTxt.fontStyle = FontStyle.Bold;
-            btnTxt.alignment = TextAnchor.MiddleCenter;
-
-            var lbl = AddText(row.transform, font, label, 13, FontStyle.Normal, new Color(0.92f, 0.95f, 0.98f, 1f));
-            var lblLe = lbl.GetComponent<LayoutElement>();
-            lblLe.flexibleWidth = 1f;
-
-            Action refresh = () =>
+            Toggle toggle = XingShuCenterPluginHost.CreateToggle(card, name, label, initial, v =>
             {
-                bool on = getter();
-                btnImg.color = on ? new Color(0.16f, 0.68f, 0.52f, 0.95f) : new Color(0.28f, 0.32f, 0.38f, 0.92f);
-                btnTxt.text = on ? "开启" : "关闭";
-                btnTxt.color = on ? Color.white : new Color(0.75f, 0.79f, 0.85f, 1f);
-            };
-
-            btnGo.GetComponent<Button>().onClick.AddListener(() =>
-            {
-                setter(!getter());
-                refresh();
+                if (_suppress) return;
+                onChanged?.Invoke(v);
+                Sync();
             });
-
-            _syncCallbacks.Add(refresh);
-            refresh();
+            RectTransform rt = toggle.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.offsetMin = new Vector2(20f, -(topY + 32f));
+            rt.offsetMax = new Vector2(-20f, -topY);
+            return toggle;
         }
 
-        private static Font ResolveUiFont()
+        private void AddSliderRow(
+            GameObject card,
+            string id,
+            string labelText,
+            float topY,
+            float min,
+            float max,
+            float initial,
+            Action<float> onChanged,
+            out Slider slider,
+            out Text valueText)
         {
-            try
+            Text lbl = XingShuCenterPluginHost.CreateLabel(card, id + "Label", labelText, 12, TextPrimary, TextAnchor.MiddleLeft);
+            PlaceTopLeft(lbl.rectTransform, new Vector2(20f, -topY), new Vector2(360f, 22f));
+
+            valueText = XingShuCenterPluginHost.CreateLabel(
+                card, id + "Value", $"{Mathf.RoundToInt(initial * 100f)}%",
+                12, NumericAccent, TextAnchor.MiddleRight, FontStyle.Bold);
+            PlaceTopRight(valueText.rectTransform, new Vector2(-20f, -topY), new Vector2(72f, 22f));
+
+            slider = XingShuCenterPluginHost.CreateSlider(card, id + "Slider", min, max, initial, v =>
             {
-                var builtin = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                if (builtin != null) return builtin;
-            }
-            catch { }
-            try
+                if (_suppress) return;
+                onChanged?.Invoke(v);
+            });
+            RectTransform sRt = slider.GetComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0f, 1f);
+            sRt.anchorMax = new Vector2(1f, 1f);
+            sRt.pivot = new Vector2(0.5f, 1f);
+            sRt.anchoredPosition = new Vector2(0f, -(topY + 26f));
+            sRt.sizeDelta = new Vector2(-40f, 26f);
+        }
+
+        private static void SetToggle(Toggle t, bool value)
+        {
+            if (t != null && t.isOn != value)
             {
-                return Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Arial" }, 14);
+                t.SetIsOnWithoutNotify(value);
             }
-            catch
-            {
-                return null;
-            }
+        }
+
+        private static void PlaceTopLeft(RectTransform rt, Vector2 pos, Vector2 size)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
+        private static void PlaceTopRight(RectTransform rt, Vector2 pos, Vector2 size)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
+        private static void PlaceStretchTop(RectTransform rt, float topOffset, float height, float horizontalInset)
+        {
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -topOffset);
+            rt.sizeDelta = new Vector2(-horizontalInset, height);
         }
     }
 }

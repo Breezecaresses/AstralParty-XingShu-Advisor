@@ -15,8 +15,8 @@ AstralParty-XingShu-Advisor/
 │   ├── XingShu.Advisor.csproj      # 无 P/Invoke、零外部 JSON 依赖、仅引用公开 Engine SDK
 │   ├── build.ps1                   # 编译、运行纯 C# 单测、Mono.Cecil 兼容性检验、可选本地部署
 │   ├── src/
-│   │   ├── AdvisorPlugin.cs        # [XingShuPlugin] + IXingShuPlugin 入口（注册双皮肤设置页 & 悬浮球按钮）
-│   │   ├── AdvisorConfig.cs        # 持久化插件配置
+│   │   ├── AdvisorPlugin.cs        # [XingShuPlugin] + IXingShuPlugin + IXingShuHotReloadablePlugin（支持局内热重载）
+│   │   ├── AdvisorConfig.cs        # 持久化插件配置（含副驾驶坐标/缩放/锁定/折叠/页签状态）
 │   │   ├── Protocol/
 │   │   │   ├── DecisionFrame.cs    # Phase 1 / Phase 2 统一零 PII 决策帧与无依赖 JSON 编解码
 │   │   │   ├── AdvisorTcpClient.cs # 非阻塞后台 Socket 客户端（127.0.0.1:47820，断线无缝回退 Phase 1）
@@ -27,14 +27,16 @@ AstralParty-XingShu-Advisor/
 │   │   │   ├── ShopScorer.cs       # 商店购牌性价比、手牌槽位与星币经济评分
 │   │   │   ├── CombatAdvisorMath.cs# 精确 1..6 骰子卷积（防/闪存活率、挑战击飞/反击风险、战斗牌边际收益）
 │   │   │   ├── MoveRouteScorer.cs  # 棋盘前向 BFS 与遥控骰/岔路 2 步期望落点评分
+│   │   │   ├── BoardTurnAdvisor.cs # 主回合副驾驶（效果牌出牌时机、主动技能、1–6 点落点雷达、怪物威胁）
 │   │   │   └── TacticalEngine.cs   # Phase 1 规则引擎 + Phase 2 ONNX/UXGuard 融合调度
 │   │   ├── Scanners/
-│   │   │   ├── GameStateReader.cs  # 安全只读扫描器（反射遍历 UIManager.propUpWindows，不触发懒加载）
+│   │   │   ├── GameStateReader.cs  # 安全只读扫描器（弹窗决策 + 局内主回合实时手牌/棋盘/怪物扫描）
 │   │   │   └── AdvisorRuntimeLoop.cs # ~6.5 Hz 主线程零阻塞循环
 │   │   └── UI/
-│   │       ├── NativeHighlightOverlay.cs # FairyGUI 原生控件 Top-K 徽章与边框高亮（touchable=false）
-│   │       ├── AdvisorHudPanel.cs        # 右上角可拖拽/可折叠战术理由浮窗
-│   │       └── AdvisorSettingsBuilder.cs # UnityEngine.UI 设置面板
+│   │       ├── AdvisorComicChrome.cs     # 星枢 PR #13 不透明漫画贴纸渲染原语（白描边/墨线/游戏原版字体）
+│   │       ├── AdvisorCopilotPanel.cs    # 局内「星枢副驾驶」操作界面（决策建议/局势雷达/快捷控制 三页签）
+│   │       ├── NativeHighlightOverlay.cs # FairyGUI 原生控件 Top-K 漫画徽章与聚焦高亮（touchable=false）
+│   │       └── AdvisorSettingsBuilder.cs # 基于 XingShuCenterPluginHost 的双皮肤设置页（毛玻璃/原版 UI 原生适配）
 │   └── tests/AdvisorEngineTests.cs # 纯 C# 单元测试套件
 ├── ml/                             # Phase 2: 离线模仿学习 + Entity-Attention Pointer ONNX + 本地侧车
 │   ├── requirements.txt            # numpy / scipy / onnxruntime / protobuf（无需 PyTorch 即可训练与导出）

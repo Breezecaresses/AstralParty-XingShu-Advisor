@@ -26,6 +26,7 @@ $pureSources = @(
     (Join-Path $pluginRoot "src\Engine\ShopScorer.cs"),
     (Join-Path $pluginRoot "src\Engine\CombatAdvisorMath.cs"),
     (Join-Path $pluginRoot "src\Engine\MoveRouteScorer.cs"),
+    (Join-Path $pluginRoot "src\Engine\BoardTurnAdvisor.cs"),
     (Join-Path $pluginRoot "src\Engine\TacticalEngine.cs"),
     (Join-Path $pluginRoot "tests\AdvisorEngineTests.cs")
 )
