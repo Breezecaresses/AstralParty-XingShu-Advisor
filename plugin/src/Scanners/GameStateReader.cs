@@ -22,9 +22,13 @@ namespace XingShu.Advisor.Scanners
         public GComponent HostPane;
         public int WindowSortingOrder;
         public bool IsWorldOverlayOnly;
+        public bool IsPveMode;
+        public int StandLandId = -1;
+        public GList DiceList;
         public readonly Dictionary<int, GObject> ActionTargets = new Dictionary<int, GObject>(12);
         public readonly Dictionary<int, Vector3> WorldTargets = new Dictionary<int, Vector3>(12);
         public readonly Dictionary<int, Vector3> ForkArrowTargets = new Dictionary<int, Vector3>(6);
+        public readonly Dictionary<int, int> ForkFirstStepByAction = new Dictionary<int, int>(8);
     }
 
     public sealed class BoardTurnScanContext
@@ -32,6 +36,7 @@ namespace XingShu.Advisor.Scanners
         public BoardTurnSnapshot Snapshot;
         public GComponent BattleContainer;
         public GComponent HandContainer;
+        public bool IsPveMode;
         public readonly Dictionary<string, GObject> NativeTargets = new Dictionary<string, GObject>(16);
     }
 
@@ -78,6 +83,12 @@ namespace XingShu.Advisor.Scanners
         private static readonly FieldInfo FightDodgeNoAvailField =
             typeof(FightWindow).GetField("dodgeNoAvailable", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
+        private static readonly FieldInfo FightAttackerDataField =
+            typeof(FightWindow).GetField("_AttackerData", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+        private static readonly FieldInfo FightDefenderDataField =
+            typeof(FightWindow).GetField("_DefenderData", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
         private static readonly FieldInfo HandPanelCardListField =
             typeof(HandCardPanel).GetField("cardItemList", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
@@ -118,14 +129,25 @@ namespace XingShu.Advisor.Scanners
 
             var self = logic.battle.GetSelfPlayerData();
             if (self == null || self.player == null) return null;
+            TacticalPolicyOptions policy = cfg.ToPolicyOptions();
 
-            // Priority order: Fight -> Target Select -> Chip 3-choose-1 -> Shop -> Remote Dice -> Post-Dice Fork Route
+            // Priority order: Fight -> FillingStation(保障点升星) -> Target Select -> Chip -> Shop -> Remote Dice -> Fork Route
             if (cfg.EnableCombatAdvisor)
             {
                 var fightWin = FindShownWindow<FightWindow>(uiMgr);
                 if (fightWin != null)
                 {
                     var ctx = TryScanFight(logic, self, fightWin);
+                    if (ctx != null) return ctx;
+                }
+            }
+
+            if (cfg.EnableMoveAdvisor)
+            {
+                var stationWin = FindShownWindow<LandFillingStationWindow>(uiMgr);
+                if (stationWin != null)
+                {
+                    var ctx = TryScanFillingStationWindow(logic, self, stationWin);
                     if (ctx != null) return ctx;
                 }
             }
@@ -175,12 +197,12 @@ namespace XingShu.Advisor.Scanners
                 var cardWin = FindShownWindow<CardWindow>(uiMgr);
                 if (cardWin != null)
                 {
-                    var ctx = TryScanMoveDiceWindow(logic, self, cardWin);
+                    var ctx = TryScanMoveDiceWindow(logic, self, cardWin, policy);
                     if (ctx != null) return ctx;
                 }
 
                 // Post-dice-roll fork / multi-destination landing selection!
-                var forkCtx = TryScanPostDiceForkRoute(logic, self, uiMgr);
+                var forkCtx = TryScanPostDiceForkRoute(logic, self, uiMgr, policy);
                 if (forkCtx != null) return forkCtx;
             }
 
@@ -235,7 +257,7 @@ namespace XingShu.Advisor.Scanners
                 CanMoveNow = canMoveNow,
                 CanUseSkillNow = canUseSkillNow,
                 CanPlayAnyCardNow = canPlayAnyCardNow,
-                Self = ReadSelfHero(self),
+                Self = ReadSelfHero(logic, self),
             };
             snap.Self.CardUseTimes = cardUsed;
             snap.Self.CardMaxUseCount = cardMaxUse;
@@ -245,6 +267,7 @@ namespace XingShu.Advisor.Scanners
                 Snapshot = snap,
                 BattleContainer = battleRoot,
                 HandContainer = handUi,
+                IsPveMode = isPveMode,
             };
 
             if (handUi?.btn_Move != null && canMoveNow)
@@ -363,11 +386,14 @@ namespace XingShu.Advisor.Scanners
                 ? ComputeBfsDistances(adj, standLand.Id, 24)
                 : new Dictionary<int, int>();
 
-            // Collect live monsters, teammates, and active actor name (zero PII)
+            // Collect live monsters, teammates, low-HP ally threat zones, and active actor name (zero PII)
             var monsterByLand = new Dictionary<int, (float hp, float atk)>();
             var allyLands = new HashSet<int>();
+            var lowHpAllyLands = new HashSet<int>();
             var hazardLands = CollectHazardLands(battle);
+            int[] selfMarkBuffIds = HeroTacticalCatalog.GetHeroMarkBuffIds(snap.Self.HeroId);
 
+            // First pass: collect teammates & low-HP ally positions
             if (battle.PlayerDatas != null)
             {
                 for (int i = 0; i < battle.PlayerDatas.Count; i++)
@@ -384,32 +410,13 @@ namespace XingShu.Advisor.Scanners
                         snap.ActiveActorName = ResolveActorDisplayName(p);
                     }
 
-                    if (p.characterType == CharacterType.Monster && alive)
+                    if (p.characterType == CharacterType.Hero && p.player.Id != selfId)
                     {
-                        int atk = p.Property?.ATK != null ? p.Property.ATK.Value : 2;
-                        int def = p.Property?.DEF != null ? p.Property.DEF.Value : 0;
-                        bool canCounter = p.Property?.Counter == null || p.Property.Counter.Value;
-                        int dist = (nid >= 0 && distMap.TryGetValue(nid, out int d)) ? d : 99;
-                        int tier = ResolveMonsterTier(p);
-                        if (nid >= 0) monsterByLand[nid] = (hp, atk);
-
-                        snap.Monsters.Add(new BoardMonsterInfo
+                        if (alive && nid >= 0)
                         {
-                            MonsterConfigId = p.player.characterConfig != null ? p.player.characterConfig.Id : 0,
-                            Name = ResolveActorDisplayName(p),
-                            Hp = hp,
-                            MaxHp = Math.Max(hp, maxHp),
-                            Atk = atk,
-                            Def = def,
-                            CanCounter = canCounter,
-                            DistanceSteps = dist,
-                            LandId = nid,
-                            MonsterTier = tier,
-                        });
-                    }
-                    else if (p.characterType == CharacterType.Hero && p.player.Id != selfId)
-                    {
-                        if (alive && nid >= 0) allyLands.Add(nid);
+                            allyLands.Add(nid);
+                            if (maxHp > 0 && (double)hp / maxHp <= 0.50) lowHpAllyLands.Add(nid);
+                        }
                         int hid = p.player.Hero != null && p.player.Hero.HeroId > 0
                             ? p.player.Hero.HeroId
                             : (p.player.characterConfig != null ? p.player.characterConfig.Id : 0);
@@ -429,18 +436,54 @@ namespace XingShu.Advisor.Scanners
                         });
                     }
                 }
+
+                // Second pass: collect monsters with exact HasSelfMark & ThreatensLowHpAlly
+                for (int i = 0; i < battle.PlayerDatas.Count; i++)
+                {
+                    var p = battle.PlayerDatas[i];
+                    if (p?.player == null || p.characterType != CharacterType.Monster) continue;
+                    int hp = p.Property?.HP != null ? p.Property.HP.Value : 0;
+                    if (hp <= 0) continue;
+                    int maxHp = p.Property != null && p.Property.maxHP > 0 ? p.Property.maxHP : hp;
+                    int nid = p.CharacterInst?.standLand != null ? p.CharacterInst.standLand.Id : p.player.NodeId;
+                    int atk = p.Property?.ATK != null ? p.Property.ATK.Value : 2;
+                    int def = p.Property?.DEF != null ? p.Property.DEF.Value : 0;
+                    bool canCounter = p.Property?.Counter == null || p.Property.Counter.Value;
+                    int dist = (nid >= 0 && distMap.TryGetValue(nid, out int d)) ? d : 99;
+                    int tier = ResolveMonsterTier(p);
+                    bool hasSelfMark = HasAnyBuffId(p, selfMarkBuffIds);
+                    bool threatensAlly = lowHpAllyLands.Count > 0 && IsWithinStepsOfAny(nid, lowHpAllyLands, adj, 4);
+                    if (nid >= 0) monsterByLand[nid] = (hp, atk);
+
+                    snap.Monsters.Add(new BoardMonsterInfo
+                    {
+                        MonsterConfigId = p.player.characterConfig != null ? p.player.characterConfig.Id : 0,
+                        Name = ResolveActorDisplayName(p),
+                        Hp = hp,
+                        MaxHp = Math.Max(hp, maxHp),
+                        Atk = atk,
+                        Def = def,
+                        CanCounter = canCounter,
+                        DistanceSteps = dist,
+                        LandId = nid,
+                        MonsterTier = tier,
+                        HasSelfMark = hasSelfMark,
+                        ThreatensLowHpAlly = threatensAlly,
+                    });
+                }
             }
 
             if (snap.Monsters.Count > 0) snap.IsPveMode = true;
+            TacticalPolicyOptions policy = cfg.ToPolicyOptions();
 
-            // Compute 1..6 normal dice landing outlook using exact land.LandType + 2-step lookahead!
+            // Compute 1..6 normal dice landing outlook using exact land.LandType + Star-Up + 2-step lookahead!
             if (standLand != null && adj.Count > 0 && landMgr?.NodeDict != null)
             {
                 List<int> firstForward = ResolveFirstForward(self, standLand);
                 int extraMove = snap.Self.ExtraMovePoint;
                 int maxEff = Math.Max(6, 6 + extraMove);
                 var byStep = MoveRouteScorer.EnumerateReachableByStep(adj, standLand.Id, firstForward, Math.Min(16, maxEff));
-                Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, snap.Self, snap.Round);
+                Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, snap.Self, snap.Round, policy);
 
                 for (int face = 1; face <= 6; face++)
                 {
@@ -472,7 +515,7 @@ namespace XingShu.Advisor.Scanners
                             if (allyLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasAlly;
 
                             double look = MoveRouteScorer.ComputeNextTurnLookahead(adj, lid, standLand.Id, extraMove, baseTileEval);
-                            double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, snap.Self, snap.Round, out _, face) + look * 0.25;
+                            double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, snap.Self, snap.Round, out _, face, policy) + look * 0.25;
                             if (u > bestUtil)
                             {
                                 bestUtil = u;
@@ -525,7 +568,7 @@ namespace XingShu.Advisor.Scanners
         /// tiles (Shop/Relic/Gift/etc.), computes 2-step next-turn lookahead and screen-space direction tags,
         /// and supplies 3D world coordinates for direct board-tile waypoint stickers.
         /// </summary>
-        private static ScanContext TryScanPostDiceForkRoute(GameLogicManager logic, BattlePlayerData self, UIManager uiMgr)
+        private static ScanContext TryScanPostDiceForkRoute(GameLogicManager logic, BattlePlayerData self, UIManager uiMgr, TacticalPolicyOptions policy)
         {
             if (logic.battle == null || self?.player == null) return null;
             if (logic.battle.curPlayerId != self.player.Id) return null;
@@ -694,9 +737,11 @@ namespace XingShu.Advisor.Scanners
                 HostPane = battleUi,
                 WindowSortingOrder = 40,
                 IsWorldOverlayOnly = true,
+                IsPveMode = frame.Self.IsPveMode,
+                StandLandId = standLand.Id,
             };
 
-            Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, frame.Self, frame.Round);
+            Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, frame.Self, frame.Round, policy);
             var sig = new StringBuilder("FORK|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
                .Append(standLand.Id).Append('|').Append(remainSteps).Append('|')
@@ -751,6 +796,7 @@ namespace XingShu.Advisor.Scanners
                 });
 
                 ctx.WorldTargets[slot] = land.transform.position;
+                ctx.ForkFirstStepByAction[slot] = info.firstStep;
                 if (info.firstStep >= 0 && arrowPosByFirstStep.TryGetValue(info.firstStep, out Vector3 arPos))
                 {
                     ctx.ForkArrowTargets[slot] = arPos;
@@ -815,7 +861,8 @@ namespace XingShu.Advisor.Scanners
             HashSet<int> hazardLands,
             HashSet<int> allyLands,
             HeroSnapshot self,
-            int round)
+            int round,
+            TacticalPolicyOptions policy = null)
         {
             var cache = new Dictionary<int, double>(64);
             return landId =>
@@ -833,7 +880,7 @@ namespace XingShu.Advisor.Scanners
                 }
                 if (hazardLands.Contains(landId)) flags |= MoveRouteScorer.FlagHasHazard;
                 if (allyLands.Contains(landId)) flags |= MoveRouteScorer.FlagHasAlly;
-                double v = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, self, round + 1, out _);
+                double v = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, self, round + 1, out _, 0, policy);
                 cache[landId] = v;
                 return v;
             };
@@ -865,10 +912,19 @@ namespace XingShu.Advisor.Scanners
                 : new Dictionary<int, int>();
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.TargetSelect);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
+            var ctx = new ScanContext
+            {
+                Frame = frame,
+                HostPane = ui,
+                WindowSortingOrder = win.sortingOrder,
+                IsPveMode = frame.Self.IsPveMode,
+            };
             var sig = new StringBuilder("TGT_MON|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
                .Append(frame.Self.Hp).Append('|').Append(frame.Self.Atk).Append('|');
+
+            int[] selfMarkBuffIds = HeroTacticalCatalog.GetHeroMarkBuffIds(frame.Self.HeroId);
+            var lowHpAllyLands = CollectLowHpAllyLands(logic.battle, self.player.Id);
 
             int n = ui.list_Monster.numChildren;
             int slot = 0;
@@ -896,13 +952,18 @@ namespace XingShu.Advisor.Scanners
                 int dist = (nid >= 0 && distMap.TryGetValue(nid, out int d)) ? d : 6;
 
                 bool isAlly = target.characterType == CharacterType.Hero;
+                bool alreadyMarked = !isAlly && HasAnyBuffId(target, selfMarkBuffIds);
+                bool threatensLowHpAlly = !isAlly && lowHpAllyLands.Count > 0 && IsWithinStepsOfAny(nid, lowHpAllyLands, adj, 4);
+
                 string baseName = ResolveActorDisplayName(target);
                 int ord = target.player.Hero != null ? target.player.Hero.MonsterIndex : 0;
                 string label = (!isAlly && tier != 1 && ord > 0) ? $"{baseName} #{ord}" : baseName;
 
                 int packedStats = (Math.Max(0, Math.Min(255, atk)))
                     | ((Math.Max(0, Math.Min(255, def))) << 8)
-                    | ((canCounter ? 1 : 0) << 16);
+                    | (canCounter ? TargetSelectScorer.FlagTargetCanCounter : 0)
+                    | (alreadyMarked ? TargetSelectScorer.FlagTargetAlreadyMarked : 0)
+                    | (threatensLowHpAlly ? TargetSelectScorer.FlagTargetThreatensLowHpAlly : 0);
 
                 frame.Actions.Add(new LegalAction
                 {
@@ -918,7 +979,7 @@ namespace XingShu.Advisor.Scanners
                     Enabled = item.touchable && hp > 0,
                 });
                 ctx.ActionTargets[slot] = item;
-                sig.Append(pid).Append(':').Append(hp).Append(':').Append(dist).Append(',');
+                sig.Append(pid).Append(':').Append(hp).Append(':').Append(dist).Append(':').Append(alreadyMarked ? 'M' : 'U').Append(',');
                 slot++;
             }
 
@@ -1239,7 +1300,7 @@ namespace XingShu.Advisor.Scanners
                 ArenaId = ReadOptionalInt(room?.info, "ArenaId", "MapId", "Map"),
                 Difficulty = room != null ? room.Difficulty : ReadOptionalInt(room?.info, "Difficulty"),
                 TimestampMs = (long)(DateTime.UtcNow - UnixEpochUtc).TotalMilliseconds,
-                Self = ReadSelfHero(self),
+                Self = ReadSelfHero(logic, self),
             };
         }
 
@@ -1267,7 +1328,98 @@ namespace XingShu.Advisor.Scanners
             return 0;
         }
 
-        private static HeroSnapshot ReadSelfHero(BattlePlayerData self)
+        private static int ReadNextStarGold(GameLogicManager logic, int level)
+        {
+            if (level >= 3) return 0;
+            try
+            {
+                var room = logic?.room?.curRoomInfo;
+                if (room != null && StaticConfigure.Upgrade.DataDict != null
+                    && StaticConfigure.Upgrade.DataDict.TryGetValue(room.UpgradePlan, out var plan)
+                    && plan?.UpgradeDataConfigureItems != null
+                    && level >= 0 && level < plan.UpgradeDataConfigureItems.Count)
+                {
+                    return plan.UpgradeDataConfigureItems[level].Gold;
+                }
+            }
+            catch { }
+            return HeroTacticalCatalog.GetFallbackNextStarGold(level);
+        }
+
+        private static bool HasBuffId(BattlePlayerData unit, int buffId)
+        {
+            if (unit?.buffContainer == null || buffId <= 0) return false;
+            try
+            {
+                return unit.buffContainer.Contain(buffId);
+            }
+            catch { return false; }
+        }
+
+        private static bool HasAnyBuffId(BattlePlayerData unit, int[] buffIds)
+        {
+            if (unit?.buffContainer == null || buffIds == null || buffIds.Length == 0) return false;
+            try
+            {
+                for (int i = 0; i < buffIds.Length; i++)
+                {
+                    if (unit.buffContainer.Contain(buffIds[i])) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static int CountBuffStacks(BattlePlayerData unit, int buffId)
+        {
+            if (unit?.buffContainer?._buffDict == null || buffId <= 0) return 0;
+            int stacks = 0;
+            try
+            {
+                foreach (var kv in unit.buffContainer._buffDict)
+                {
+                    if (kv.Value != null && kv.Value.BuffId == buffId) stacks++;
+                }
+            }
+            catch { }
+            return stacks;
+        }
+
+        private static HashSet<int> CollectLowHpAllyLands(BattleLogic battle, long selfId)
+        {
+            var set = new HashSet<int>();
+            if (battle?.PlayerDatas == null) return set;
+            for (int i = 0; i < battle.PlayerDatas.Count; i++)
+            {
+                var p = battle.PlayerDatas[i];
+                if (p?.player == null || p.characterType != CharacterType.Hero || p.player.Id == selfId) continue;
+                int hp = p.Property?.HP != null ? p.Property.HP.Value : 0;
+                int maxHp = p.Property != null && p.Property.maxHP > 0 ? p.Property.maxHP : Math.Max(1, hp);
+                if (hp > 0 && (double)hp / maxHp <= 0.50)
+                {
+                    int nid = p.CharacterInst?.standLand != null ? p.CharacterInst.standLand.Id : p.player.NodeId;
+                    if (nid >= 0) set.Add(nid);
+                }
+            }
+            return set;
+        }
+
+        private static bool IsWithinStepsOfAny(int startLandId, HashSet<int> targets, Dictionary<int, List<int>> adj, int maxSteps)
+        {
+            if (startLandId < 0 || targets == null || targets.Count == 0 || adj == null || !adj.ContainsKey(startLandId))
+            {
+                return false;
+            }
+            if (targets.Contains(startLandId)) return true;
+            var dist = ComputeBfsDistances(adj, startLandId, maxSteps);
+            foreach (int t in targets)
+            {
+                if (dist.ContainsKey(t)) return true;
+            }
+            return false;
+        }
+
+        private static HeroSnapshot ReadSelfHero(GameLogicManager logic, BattlePlayerData self)
         {
             var snap = new HeroSnapshot();
             if (self?.player == null) return snap;
@@ -1279,6 +1431,16 @@ namespace XingShu.Advisor.Scanners
             snap.HeroId = heroId;
             snap.HeroName = ChipPriorCatalog.GetHeroName(heroId);
 
+            var room = logic?.room?.curRoomInfo;
+            try
+            {
+                snap.IsPveMode = room != null && (room.IsPVE() || room.MapType == 4 || room.MapType == 6 || room.MapType == 10);
+            }
+            catch
+            {
+                snap.IsPveMode = room != null && (room.MapType == 4 || room.MapType == 6 || room.MapType == 10);
+            }
+
             var prop = self.Property;
             if (prop != null)
             {
@@ -1288,12 +1450,55 @@ namespace XingShu.Advisor.Scanners
                 snap.Def = prop.DEF != null ? prop.DEF.Value : 0;
                 snap.Gold = prop.gold != null ? prop.gold.Value : 0;
                 snap.Level = prop.level != null ? prop.level.Value : self.player.Level;
+                snap.NextStarGold = ReadNextStarGold(logic, snap.Level);
                 snap.ExtraMovePoint = prop.ExtraMovePoint;
                 snap.SkillCd = prop.activeSkillCD != null ? prop.activeSkillCD.Value : self.SkillCD;
                 snap.RerollLeft = prop.reRelicCount != null ? prop.reRelicCount.Value : 0;
                 snap.CardUseTimes = prop.cardUseTimes != null ? prop.cardUseTimes.Value : 0;
                 snap.CardMaxUseCount = prop.CardMaxVailUseCount != null ? Math.Max(1, prop.CardMaxVailUseCount.Value) : 1;
             }
+
+            if (heroId == 125)
+            {
+                snap.MosesPassiveStacks = CountBuffStacks(self, HeroTacticalCatalog.MosesPvePassiveStackBuffId);
+            }
+
+            // Populate Team Cooperative Summary (avg stars, low-HP count, Star-Up gold shortfalls for ATM transfer!)
+            try
+            {
+                var pList = logic?.battle?.PlayerDatas;
+                if (pList != null)
+                {
+                    int heroCnt = 0;
+                    int starSum = 0;
+                    int lowHpCnt = 0;
+                    int shortfallCnt = 0;
+                    long selfId = self.player.Id;
+                    for (int i = 0; i < pList.Count; i++)
+                    {
+                        var p = pList[i];
+                        if (p?.player == null || p.characterType != CharacterType.Hero) continue;
+                        heroCnt++;
+                        int lv = p.Property?.level != null ? p.Property.level.Value : p.player.Level;
+                        starSum += Math.Max(0, lv);
+                        if (p.player.Id == selfId) continue;
+                        int hp = p.Property?.HP != null ? p.Property.HP.Value : 0;
+                        int maxHp = p.Property != null && p.Property.maxHP > 0 ? p.Property.maxHP : Math.Max(1, hp);
+                        if (hp > 0 && (double)hp / maxHp <= 0.50) lowHpCnt++;
+                        if (lv < 3)
+                        {
+                            int allyNeed = ReadNextStarGold(logic, lv);
+                            int allyGold = p.Property?.gold != null ? p.Property.gold.Value : 0;
+                            int gap = allyNeed - allyGold;
+                            if (gap > 0 && gap <= 12) shortfallCnt++;
+                        }
+                    }
+                    snap.TeamAvgLevel = heroCnt > 0 ? (float)starSum / heroCnt : snap.Level;
+                    snap.TeamLowHpCount = lowHpCnt;
+                    snap.TeamStarShortfallCount = shortfallCnt;
+                }
+            }
+            catch { }
 
             var ownedChips = new List<int>(8);
             try
@@ -1350,7 +1555,13 @@ namespace XingShu.Advisor.Scanners
             if (relicIds.Count == 0) return null;
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.ChipSelect);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
+            var ctx = new ScanContext
+            {
+                Frame = frame,
+                HostPane = ui,
+                WindowSortingOrder = win.sortingOrder,
+                IsPveMode = frame.Self.IsPveMode,
+            };
             var sig = new StringBuilder("CHIP|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|').Append(frame.Self.RerollLeft).Append('|');
 
@@ -1428,9 +1639,16 @@ namespace XingShu.Advisor.Scanners
             var itemList = ShopCardItemsField?.GetValue(win) as IList;
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.ShopBuy);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
+            var ctx = new ScanContext
+            {
+                Frame = frame,
+                HostPane = ui,
+                WindowSortingOrder = win.sortingOrder,
+                IsPveMode = frame.Self.IsPveMode,
+            };
             var sig = new StringBuilder("SHOP|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
+               .Append(frame.Self.Level).Append('/').Append(frame.Self.NextStarGold).Append('|')
                .Append(frame.Self.Gold).Append('|').Append(frame.Self.HandCount).Append('|');
 
             for (int i = 0; i < goods.Count; i++)
@@ -1496,30 +1714,155 @@ namespace XingShu.Advisor.Scanners
             return ctx;
         }
 
+        private static ScanContext TryScanFillingStationWindow(GameLogicManager logic, BattlePlayerData self, LandFillingStationWindow win)
+        {
+            var ui = win.contentPane as UILandFillingStationWindow;
+            if (ui == null || ui.isDisposed || ui.btn_Stop == null || !ui.btn_Stop.visible) return null;
+
+            var standLand = self.CharacterInst?.standLand;
+            bool isGift = standLand != null && standLand.LandType == LandType.Gift;
+
+            var frame = CreateBaseFrame(logic, self, DecisionKind.FillingStation);
+            var ctx = new ScanContext
+            {
+                Frame = frame,
+                HostPane = ui,
+                WindowSortingOrder = win.sortingOrder,
+                IsPveMode = frame.Self.IsPveMode,
+            };
+
+            bool canContinue = ui.btn_Continue != null && ui.btn_Continue.visible && ui.btn_Continue.touchable && !ui.btn_Continue.grayed;
+            frame.Actions.Add(new LegalAction
+            {
+                Index = 0,
+                ActionType = "stop_upgrade",
+                ItemId = standLand != null ? standLand.Id : 0,
+                Label = isGift ? "停留领礼" : "停留升星",
+                AuxInt1 = isGift ? 1 : 0,
+                Enabled = ui.btn_Stop.touchable && !ui.btn_Stop.grayed,
+            });
+            frame.Actions.Add(new LegalAction
+            {
+                Index = 1,
+                ActionType = "continue_move",
+                ItemId = standLand != null ? standLand.Id : 0,
+                Label = "继续前进",
+                AuxInt1 = isGift ? 1 : 0,
+                Enabled = canContinue,
+            });
+
+            ctx.ActionTargets[0] = ui.btn_Stop;
+            if (ui.btn_Continue != null && ui.btn_Continue.visible)
+            {
+                ctx.ActionTargets[1] = ui.btn_Continue;
+            }
+
+            frame.Signature = $"FILL|{frame.Round}|{frame.Self.HeroId}|{frame.Self.Level}|{frame.Self.Gold}/{frame.Self.NextStarGold}|{(isGift ? 1 : 0)}|{(canContinue ? 1 : 0)}";
+            return ctx;
+        }
+
         private static ScanContext TryScanFight(GameLogicManager logic, BattlePlayerData self, FightWindow win)
         {
             var ui = win.contentPane as UIFightWindow;
             if (ui == null || ui.isDisposed || ui.step == null) return null;
 
-            var fight = logic.fight?.battleFightData;
-            if (fight == null || fight.isEnd || fight.attackerInfo == null || fight.defenderInfo == null) return null;
+            int stepIdx = ui.step.selectedIndex;
+            if (stepIdx != 1 && stepIdx != 3 && stepIdx != 5) return null;
 
             long selfId = self.player.Id;
+            var fight = logic.fight?.battleFightData;
+
+            // STEP_CHALLENGE (1): "放过" vs "攻击!" occurs BEFORE battleFightData starts!
+            // Read FightWindow._AttackerData & _DefenderData directly so badges ALWAYS render on Photo 4!
+            if (stepIdx == 1)
+            {
+                if (ui.com_LaunchPK == null || !ui.com_LaunchPK.visible) return null;
+                if (ui.com_LaunchPK.Hide != null && ui.com_LaunchPK.Hide.selectedIndex != 0) return null;
+
+                BattlePlayerData attacker = FightAttackerDataField?.GetValue(win) as BattlePlayerData;
+                BattlePlayerData defender = FightDefenderDataField?.GetValue(win) as BattlePlayerData;
+                if (attacker == null && fight?.attackerInfo != null)
+                {
+                    attacker = logic.battle.GetPlayerDataById(fight.attackerInfo.PlayerId);
+                }
+                if (defender == null && fight?.defenderInfo != null)
+                {
+                    defender = logic.battle.GetPlayerDataById(fight.defenderInfo.PlayerId);
+                }
+                if (attacker?.player == null || defender?.player == null || attacker.player.Id != selfId)
+                {
+                    return null;
+                }
+
+                var frame = CreateBaseFrame(logic, self, DecisionKind.FightChallenge);
+                bool canSkip = ui.com_LaunchPK.btn_Leave != null
+                    && ui.com_LaunchPK.btn_Leave.visible
+                    && ui.com_LaunchPK.btn_Leave.touchable
+                    && !ui.com_LaunchPK.btn_Leave.grayed;
+                bool mosesZeroMark = frame.Self.HeroId == 125 && HasBuffId(defender, HeroTacticalCatalog.MosesPveZeroDiceBuffId);
+
+                int selfAtk = attacker.Property?.ATK != null ? attacker.Property.ATK.Value : frame.Self.Atk;
+                int selfDef = attacker.Property?.DEF != null ? attacker.Property.DEF.Value : frame.Self.Def;
+                int oppAtk = defender.Property?.ATK != null ? defender.Property.ATK.Value : 2;
+                int oppDef = defender.Property?.DEF != null ? defender.Property.DEF.Value : 0;
+
+                var chalFt = new FightSnapshot
+                {
+                    IsPlayerAttacker = true,
+                    IsMonsterOpponent = defender.characterType == CharacterType.Monster,
+                    OpponentCanCounter = defender.Property?.Counter == null || defender.Property.Counter.Value,
+                    CanSkipChallenge = canSkip,
+                    OpponentHasMosesZeroDiceMark = mosesZeroMark,
+                    OpponentHeroOrMonsterId = defender.player.characterConfig != null ? defender.player.characterConfig.Id : 0,
+                    OpponentName = ResolveActorDisplayName(defender),
+                    OpponentHp = defender.Property?.HP != null ? defender.Property.HP.Value : 5,
+                    OpponentMaxHp = defender.Property != null && defender.Property.maxHP > 0 ? defender.Property.maxHP : 5,
+                    OpponentAtkMin = oppAtk,
+                    OpponentAtkMax = oppAtk,
+                    OpponentDefMin = oppDef,
+                    OpponentDefMax = oppDef,
+                    SelfAtkMin = selfAtk,
+                    SelfAtkMax = selfAtk,
+                    SelfDefMin = selfDef,
+                    SelfDefMax = selfDef,
+                };
+                frame.Fight = chalFt;
+
+                var ctx = new ScanContext
+                {
+                    Frame = frame,
+                    HostPane = ui,
+                    WindowSortingOrder = win.sortingOrder,
+                    IsPveMode = frame.Self.IsPveMode,
+                };
+                frame.Actions.Add(new LegalAction { Index = 0, ActionType = "challenge", Label = "攻击!", Enabled = true });
+                frame.Actions.Add(new LegalAction { Index = 1, ActionType = "skip_challenge", Label = "放过", Enabled = canSkip });
+                if (ui.com_LaunchPK.btn_PK != null) ctx.ActionTargets[0] = ui.com_LaunchPK.btn_PK;
+                if (ui.com_LaunchPK.btn_Leave != null) ctx.ActionTargets[1] = ui.com_LaunchPK.btn_Leave;
+
+                frame.Signature = $"CHAL|{frame.Round}|{frame.Self.HeroId}|{selfAtk}|{chalFt.OpponentHeroOrMonsterId}|{chalFt.OpponentHp}|{oppAtk}|{oppDef}|{(chalFt.OpponentCanCounter ? 1 : 0)}|{(canSkip ? 1 : 0)}|{(mosesZeroMark ? 1 : 0)}";
+                return ctx;
+            }
+
+            if (fight == null || fight.isEnd || fight.attackerInfo == null || fight.defenderInfo == null) return null;
+
             bool isAttacker = fight.attackerInfo.PlayerId == selfId;
             bool isDefender = fight.defenderInfo.PlayerId == selfId;
             if (!isAttacker && !isDefender) return null;
 
-            int stepIdx = ui.step.selectedIndex;
-            if (stepIdx != 1 && stepIdx != 3 && stepIdx != 5) return null;
-
             long oppId = isAttacker ? fight.defenderInfo.PlayerId : fight.attackerInfo.PlayerId;
             BattlePlayerData opp = logic.battle.GetPlayerDataById(oppId);
+            int selfHeroId = (self.player.Hero != null && self.player.Hero.HeroId > 0)
+                ? self.player.Hero.HeroId
+                : (self.player.characterConfig != null ? self.player.characterConfig.Id : 0);
+            bool oppHasMosesMark = selfHeroId == 125 && opp != null && HasBuffId(opp, HeroTacticalCatalog.MosesPveZeroDiceBuffId);
 
             var ft = new FightSnapshot
             {
                 IsPlayerAttacker = isAttacker,
                 IsMonsterOpponent = opp != null && opp.characterType == CharacterType.Monster,
                 OpponentCanCounter = opp?.Property?.Counter != null ? opp.Property.Counter.Value : !fight.fightBack,
+                OpponentHasMosesZeroDiceMark = oppHasMosesMark,
                 OpponentHeroOrMonsterId = opp?.player?.characterConfig != null ? opp.player.characterConfig.Id : 0,
                 OpponentName = opp != null ? ResolveActorDisplayName(opp) : "对手",
                 OpponentHp = opp?.Property?.HP != null ? opp.Property.HP.Value : 5,
@@ -1535,19 +1878,6 @@ namespace XingShu.Advisor.Scanners
                 RevealedAttackerDie = (fight.attackerInfo.Point >= 1 && fight.attackerInfo.Point <= 6) ? fight.attackerInfo.Point : 0,
             };
 
-            if (stepIdx == 1 && isAttacker && ui.com_LaunchPK != null && ui.com_LaunchPK.visible)
-            {
-                var frame = CreateBaseFrame(logic, self, DecisionKind.FightChallenge);
-                frame.Fight = ft;
-                var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
-                frame.Actions.Add(new LegalAction { Index = 0, ActionType = "challenge", Label = "发起挑战", Enabled = true });
-                frame.Actions.Add(new LegalAction { Index = 1, ActionType = "skip_challenge", Label = "跳过战斗", Enabled = true });
-                if (ui.com_LaunchPK.btn_PK != null) ctx.ActionTargets[0] = ui.com_LaunchPK.btn_PK;
-                if (ui.com_LaunchPK.btn_Leave != null) ctx.ActionTargets[1] = ui.com_LaunchPK.btn_Leave;
-                frame.Signature = $"CHAL|{frame.Round}|{frame.Self.HeroId}|{ft.SelfAtkMin}-{ft.SelfAtkMax}|{ft.OpponentHp}|{ft.OpponentAtkMin}-{ft.OpponentAtkMax}|{(ft.OpponentCanCounter ? 1 : 0)}";
-                return ctx;
-            }
-
             if (stepIdx == 5 && isDefender)
             {
                 bool defVis = ui.btn_Defend != null && ui.btn_Defend.visible;
@@ -1559,12 +1889,18 @@ namespace XingShu.Advisor.Scanners
 
                 var frame = CreateBaseFrame(logic, self, DecisionKind.FightDefendDodge);
                 frame.Fight = ft;
-                var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
+                var ctx = new ScanContext
+                {
+                    Frame = frame,
+                    HostPane = ui,
+                    WindowSortingOrder = win.sortingOrder,
+                    IsPveMode = frame.Self.IsPveMode,
+                };
                 frame.Actions.Add(new LegalAction { Index = 0, ActionType = "defend", Label = "防御", Enabled = defVis });
                 frame.Actions.Add(new LegalAction { Index = 1, ActionType = "dodge", Label = "闪避", Enabled = ft.DodgeAvailable });
                 if (defVis) ctx.ActionTargets[0] = ui.btn_Defend;
                 if (ddgVis) ctx.ActionTargets[1] = ui.btn_Dodge;
-                frame.Signature = $"DEFDDG|{frame.Self.Hp}|{ft.OpponentAtkMin}-{ft.OpponentAtkMax}|{ft.RevealedAttackerDie}|{ft.SelfDefMin}-{ft.SelfDefMax}|{(ft.DodgeAvailable ? 1 : 0)}";
+                frame.Signature = $"DEFDDG|{frame.Self.Hp}|{ft.OpponentAtkMin}-{ft.OpponentAtkMax}|{ft.RevealedAttackerDie}|{ft.SelfDefMin}-{ft.SelfDefMax}|{(ft.DodgeAvailable ? 1 : 0)}|{(oppHasMosesMark ? 1 : 0)}|{frame.Self.MosesPassiveStacks}";
                 return ctx;
             }
 
@@ -1578,9 +1914,15 @@ namespace XingShu.Advisor.Scanners
 
                 var frame = CreateBaseFrame(logic, self, DecisionKind.FightCard);
                 frame.Fight = ft;
-                var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
+                var ctx = new ScanContext
+                {
+                    Frame = frame,
+                    HostPane = ui,
+                    WindowSortingOrder = win.sortingOrder,
+                    IsPveMode = frame.Self.IsPveMode,
+                };
                 var sig = new StringBuilder(isAttacker ? "FCARD_A|" : "FCARD_D|");
-                sig.Append(frame.Self.HeroId).Append('|').Append(ft.ResidueCost).Append('|').Append(ft.RevealedAttackerDie).Append('|');
+                sig.Append(frame.Self.HeroId).Append('|').Append(ft.ResidueCost).Append('|').Append(ft.RevealedAttackerDie).Append('|').Append(oppHasMosesMark ? 1 : 0).Append('|');
 
                 var cardItems = FightCardListField?.GetValue(win) as IList;
                 int slot = 0;
@@ -1636,7 +1978,7 @@ namespace XingShu.Advisor.Scanners
             return null;
         }
 
-        private static ScanContext TryScanMoveDiceWindow(GameLogicManager logic, BattlePlayerData self, CardWindow win)
+        private static ScanContext TryScanMoveDiceWindow(GameLogicManager logic, BattlePlayerData self, CardWindow win, TacticalPolicyOptions policy)
         {
             var ui = win.contentPane as UICardWindow;
             if (ui == null || ui.isDisposed || ui.showContent == null || ui.showContent.selectedIndex != 1) return null;
@@ -1681,8 +2023,15 @@ namespace XingShu.Advisor.Scanners
             var byStep = MoveRouteScorer.EnumerateReachableByStep(adj, standLand.Id, firstForward, maxDice);
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.MoveDice);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
-            Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, frame.Self, frame.Round);
+            var ctx = new ScanContext
+            {
+                Frame = frame,
+                HostPane = ui,
+                WindowSortingOrder = win.sortingOrder,
+                IsPveMode = frame.Self.IsPveMode,
+                DiceList = listDice,
+            };
+            Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, frame.Self, frame.Round, policy);
             var sig = new StringBuilder("MOVE|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
                .Append(standLand.Id).Append('|').Append(maxDice).Append('|')
@@ -1719,7 +2068,7 @@ namespace XingShu.Advisor.Scanners
                         if (allyLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasAlly;
 
                         double look = MoveRouteScorer.ComputeNextTurnLookahead(adj, lid, standLand.Id, frame.Self.ExtraMovePoint, baseTileEval);
-                        double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, frame.Self, frame.Round, out _, dicePt) + look * 0.25;
+                        double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, frame.Self, frame.Round, out _, dicePt, policy) + look * 0.25;
                         if (u > bestPreview)
                         {
                             bestPreview = u;

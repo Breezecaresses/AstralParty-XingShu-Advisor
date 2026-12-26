@@ -45,6 +45,14 @@ namespace XingShu.Advisor.UI
         private Toggle _onnxToggle;
         private Toggle _recordToggle;
 
+        // v0.5.0 Playstyle & Copilot Operation Bridge controls
+        private Text _presetSummaryText;
+        private Text _clickModeSummaryText;
+        private Toggle _starUpToggle;
+        private Toggle _skipMarkedToggle;
+        private Toggle _teamCoopToggle;
+        private Toggle _modalAutoCompactToggle;
+
         public AdvisorSettingsBuilder(AdvisorConfig config, Func<AdvisorRuntimeLoop> loopGetter)
         {
             _config = config;
@@ -64,9 +72,9 @@ namespace XingShu.Advisor.UI
 
             Text title = XingShuCenterPluginHost.CreateLabel(
                 headerCard, "Title",
-                "星枢战术顾问 v0.4 · 全角色系数 · 落点选路与胜率副驾驶",
+                "星枢战术顾问 v0.5 · 升星/团队协同 · 疯狂摩西精修与操作接入",
                 18, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
-            PlaceTopLeft(title.rectTransform, new Vector2(20f, -12f), new Vector2(460f, 28f));
+            PlaceTopLeft(title.rectTransform, new Vector2(20f, -12f), new Vector2(490f, 28f));
 
             _enabledToggle = XingShuCenterPluginHost.CreateToggle(
                 headerCard, "AdvisorEnabledToggle", "启用战术顾问", _config.Enabled,
@@ -82,7 +90,7 @@ namespace XingShu.Advisor.UI
 
             Text subtitle = XingShuCenterPluginHost.CreateLabel(
                 headerCard, "Description",
-                $"严格只读策略建议（零自动点击 / 零改包）。全 38 名角色独立推荐系数 + 全服 {ChipPriorCatalog.PriorMatchSampleCount} 场先验 + 手牌/目标框选概率 + Phase 2 ONNX。",
+                $"基于全服 {ChipPriorCatalog.PriorMatchSampleCount}+ 场及 9.6 万场疯狂合作实测精修：钱够优先升星、跳过已标记怪、团队协同、商店防遮挡与安全点选接入。",
                 12, TextSecondary, TextAnchor.UpperLeft);
             PlaceStretchTop(subtitle.rectTransform, 44f, 34f, 40f);
 
@@ -90,6 +98,77 @@ namespace XingShu.Advisor.UI
                 headerCard, "StatusText", "运行状态：待机",
                 12, PositiveAccent, TextAnchor.MiddleLeft, FontStyle.Bold);
             PlaceStretchTop(_statusText.rectTransform, 82f, 24f, 40f);
+
+            // =================================================================
+            // Card 2 (NEW v0.5): Playstyle Presets & Copilot Operation Bridge
+            // =================================================================
+            GameObject policyCard = XingShuCenterPluginHost.CreateCard(content, "Card_AdvisorPlaystyle", 336f, accentHeader: false);
+
+            Text policyTitle = XingShuCenterPluginHost.CreateLabel(
+                policyCard, "PolicyTitle",
+                "玩法设置与副驾驶操作接入（实时生效）",
+                16, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceTopLeft(policyTitle.rectTransform, new Vector2(20f, -12f), new Vector2(360f, 26f));
+
+            _presetSummaryText = XingShuCenterPluginHost.CreateLabel(
+                policyCard, "PresetSummary", "当前流派：稳健升星",
+                12, PositiveAccent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceStretchTop(_presetSummaryText.rectTransform, 44f, 22f, 40f);
+
+            string[] presetCaps = { "稳健升星(推荐)", "疯狂攻坚", "激进速推", "团队保排" };
+            for (int i = 0; i < presetCaps.Length; i++)
+            {
+                int idx = i;
+                Button pb = XingShuCenterPluginHost.CreateButton(
+                    policyCard, "PresetBtn_" + i, presetCaps[i],
+                    () =>
+                    {
+                        _config.PlaystylePreset = idx;
+                        _config.Save();
+                        Sync();
+                    }, 118f, 30f, 12);
+                PlaceTopLeft(pb.GetComponent<RectTransform>(), new Vector2(20f + i * 126f, -72f), new Vector2(118f, 30f));
+            }
+
+            _starUpToggle = AddToggle(policyCard, "PrioritizeStarUpToggle",
+                "钱够时以升星为最优（保障点最高优、商店自动保升星金；免费卡/残血缺防/余币特例照买）",
+                112f, _config.PrioritizeStarUp,
+                v => { _config.PrioritizeStarUp = v; _config.Save(); });
+
+            _skipMarkedToggle = AddToggle(policyCard, "SkipMarkedToggle",
+                "自动跳过已持有我方标记的怪物（摩西弱点反击 / 蓝海晴 / 邦妮 / 希罗不重复浪费技能）",
+                148f, _config.SkipAlreadyMarkedTargets,
+                v => { _config.SkipAlreadyMarkedTargets = v; _config.Save(); });
+
+            _teamCoopToggle = AddToggle(policyCard, "TeamCoopToggle",
+                "团队合作优化（残血队友威胁优先标/打、满星或余币提醒星币转账助队友升星）",
+                184f, _config.TeamCoopPriority,
+                v => { _config.TeamCoopPriority = v; _config.Save(); });
+
+            _modalAutoCompactToggle = AddToggle(policyCard, "ModalAutoCompactToggle",
+                "商店 / 选筹码 / 选目标等宽弹窗打开时，副驾驶自动贴顶单行防遮挡[购买!]与[星币]",
+                220f, _config.ModalAutoCompact,
+                v => { _config.ModalAutoCompact = v; _config.Save(); });
+
+            _clickModeSummaryText = XingShuCenterPluginHost.CreateLabel(
+                policyCard, "ClickModeSummary", "操作接入：点选预选(推荐)",
+                12, NumericAccent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            PlaceStretchTop(_clickModeSummaryText.rectTransform, 260f, 22f, 40f);
+
+            string[] modeCaps = { "0·纯高亮聚焦", "1·点选预选(推荐)", "2·含PVE手动点执" };
+            for (int i = 0; i < modeCaps.Length; i++)
+            {
+                int mIdx = i;
+                Button mb = XingShuCenterPluginHost.CreateButton(
+                    policyCard, "ClickModeBtn_" + i, modeCaps[i],
+                    () =>
+                    {
+                        _config.CopilotClickMode = mIdx;
+                        _config.Save();
+                        Sync();
+                    }, 152f, 30f, 12);
+                PlaceTopLeft(mb.GetComponent<RectTransform>(), new Vector2(20f + i * 162f, -290f), new Vector2(152f, 30f));
+            }
 
             // =================================================================
             // Card 2: In-Game Copilot UI (副驾驶界面) & Layout Controls
@@ -266,6 +345,19 @@ namespace XingShu.Advisor.UI
                 SetToggle(_moveToggle, _config.EnableMoveAdvisor);
                 SetToggle(_onnxToggle, _config.EnableOnnxSidecar);
                 SetToggle(_recordToggle, _config.RecordDecisionFrames);
+                SetToggle(_starUpToggle, _config.PrioritizeStarUp);
+                SetToggle(_skipMarkedToggle, _config.SkipAlreadyMarkedTargets);
+                SetToggle(_teamCoopToggle, _config.TeamCoopPriority);
+                SetToggle(_modalAutoCompactToggle, _config.ModalAutoCompact);
+
+                if (_presetSummaryText != null)
+                {
+                    _presetSummaryText.text = "当前流派预设：" + Protocol.TacticalPolicyOptions.GetPresetShortName((Protocol.PlaystylePreset)_config.PlaystylePreset);
+                }
+                if (_clickModeSummaryText != null)
+                {
+                    _clickModeSummaryText.text = "副驾驶操作接入（仅手动点击生效，PVP自动降级预选）：" + AdvisorConfig.GetClickModeShortName(_config.CopilotClickMode);
+                }
 
                 if (_scaleSlider != null)
                 {

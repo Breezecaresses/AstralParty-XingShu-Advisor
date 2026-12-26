@@ -34,6 +34,13 @@ namespace XingShu.Advisor.Tests
             Run("PostDiceForkRouteScoringAnd2StepLookahead", TestPostDiceForkRoute);
             Run("OutOfRangeAndExhaustedCardPlayGating", TestOutOfRangeAndQuotaGating);
             Run("MatchWinRateEstimatorPveAndPvpSignals", TestMatchWinRateEstimator);
+            Run("StarUpGoldProtectionAndExceptionsInShop", TestStarUpGoldProtectionInShop);
+            Run("StarUpTileMegaPriorityInForkRouteAndStation", TestStarUpTileAndFillingStation);
+            Run("TargetSelectSkipsAlreadyMarkedBossAndTeamThreat", TestTargetSelectSkipsAlreadyMarked);
+            Run("CrazyMosesEmpiricalChipPriorsElectricSwordBeatsReroll", TestCrazyMosesChipPriors);
+            Run("MosesZeroDiceMarkCombatMathAndMandatoryChallenge", TestMosesZeroDiceCombatMath);
+            Run("BoardTurnMosesSkipsSkillWhenAllMarkedAndStarRadar", TestBoardTurnMosesAndStarRadar);
+            Run("PlaystylePresetsDifferentiateRiskAndTeamCoop", TestPlaystylePresets);
             Run("JsonCodecSerializeAndSidecarReplyParse", TestJsonCodecAndSidecarReply);
             Run("UxGuardOverridesBadNeuralCombatChoice", TestUxGuardFusion);
             Run("DecisionRecorderPrivacyAndDedupe", TestDecisionRecorder);
@@ -600,6 +607,306 @@ namespace XingShu.Advisor.Tests
             var rPvp = MatchWinRateEstimator.Evaluate(pvpLead, 1003L);
             Assert(!rPvp.IsPve && rPvp.ModeLabel == "胜率", "PVP mode should report 胜率");
             Assert(rPvp.Percent >= 55, $"Dominant PVP leader should have >=55% win rate, got {rPvp.Percent}%");
+        }
+
+        private static void TestStarUpGoldProtectionInShop()
+        {
+            // Photo 1 & 2 exact scenario: Moses 0★, 16 gold, NextStarGold=15, full HP, already holds defense card
+            var frame = new DecisionFrame
+            {
+                Kind = DecisionKind.ShopBuy,
+                Round = 2,
+                Difficulty = 3,
+                Signature = "SHOP_STAR_PROTECT",
+                Self = new HeroSnapshot
+                {
+                    HeroId = 125, Hp = 11, MaxHp = 11, Gold = 16, Level = 0, NextStarGold = 15,
+                    HandCount = 3, HandLimit = 8, IsPveMode = true,
+                    HandCardIds = new[] { 10003, 10004, 20002 },
+                },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "buy_card", ItemId = 20011, Label = "方向抉择", Cost = 6, AuxInt1 = 3, Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "buy_card", ItemId = 10005, Label = "攻击(特大)", Cost = 8, AuxInt1 = 1, Enabled = true },
+                    new LegalAction { Index = 2, ActionType = "buy_card", ItemId = 10004, Label = "防御(大)", Cost = 6, AuxInt1 = 2, Enabled = true },
+                    new LegalAction { Index = 3, ActionType = "skip_shop", Label = "留钱离开", Enabled = true },
+                },
+            };
+
+            var res = TacticalEngine.Evaluate(frame, null, TacticalPolicyOptions.Default);
+            Assert(res.Top1 != null && res.Top1.ActionType == "skip_shop",
+                $"When holding 16>=15 Star-Up gold, must protect Star-Up and skip paid shop! Got {res.Top1?.Label}");
+            Assert(res.Top1.Badge.Contains("升星"), "Expected Star-Up badge, got " + res.Top1.Badge);
+
+            // Exception 1: Free card (cost=0) must STILL be taken!
+            frame.Actions[2].Cost = 0;
+            var resFree = TacticalEngine.Evaluate(frame, null, TacticalPolicyOptions.Default);
+            Assert(resFree.Top1 != null && resFree.Top1.ActionIndex == 2,
+                "Free card exception must still be recommended even when protecting Star-Up gold");
+
+            // Exception 2: Lethal survival emergency (low HP + 0 defense cards) overrides Star-Up!
+            frame.Actions[2].Cost = 6;
+            frame.Self.Hp = 3;
+            frame.Self.HandCardIds = new[] { 10003, 20002 }; // 0 defense cards
+            var resEmergency = TacticalEngine.Evaluate(frame, null, TacticalPolicyOptions.Default);
+            Assert(resEmergency.Top1 != null && resEmergency.Top1.ActionIndex == 2,
+                $"Low HP + 0 defense cards must trigger survival exception to buy 防御(大), got {resEmergency.Top1?.Label}");
+        }
+
+        private static void TestStarUpTileAndFillingStation()
+        {
+            // Photo 3 exact scenario: Moses 0★, 16 gold, NextStarGold=15 -> 保障点 MUST beat 商店!
+            var fork = new DecisionFrame
+            {
+                Kind = DecisionKind.ForkRoute,
+                Round = 2,
+                Difficulty = 3,
+                Signature = "FORK_STAR_UP",
+                Self = new HeroSnapshot { HeroId = 125, Hp = 11, MaxHp = 11, Gold = 16, Level = 0, NextStarGold = 15, HandCount = 4, HandLimit = 8 },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "fork_landing", ItemId = 101, Label = "←左·商店", Cost = 4, AuxFloat3 = 0.6f, Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "fork_landing", ItemId = 102, Label = "→右·卡牌奖励", Cost = 4, AuxFloat3 = 0.2f, Enabled = true },
+                    new LegalAction { Index = 2, ActionType = "fork_landing", ItemId = 103, Label = "←左·保障点", Cost = 2, AuxInt3 = MoveRouteScorer.FlagPassThroughStop, AuxFloat3 = 0.3f, Enabled = true },
+                },
+            };
+
+            var resFork = TacticalEngine.Evaluate(fork, null, TacticalPolicyOptions.Default);
+            Assert(resFork.Top1 != null && resFork.Top1.ItemId == 103,
+                $"保障点 must be #1 when holding Star-Up gold (16>=15)! Got {resFork.Top1?.Label}");
+            Assert(resFork.Top1.Probability >= 0.70, $"Expected >=70% confidence for 保障点 Star-Up, got {resFork.Top1.Probability:0.##}");
+
+            // LandFillingStationWindow: UXGuard-locked stop_upgrade when gold >= NextStarGold
+            var station = new DecisionFrame
+            {
+                Kind = DecisionKind.FillingStation,
+                Round = 2,
+                Signature = "FILL_STAR",
+                Self = new HeroSnapshot { HeroId = 125, Gold = 16, Level = 0, NextStarGold = 15 },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "stop_upgrade", Label = "停留升星", Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "continue_move", Label = "继续前进", Enabled = true },
+                },
+            };
+            var resStation = TacticalEngine.Evaluate(station, null, TacticalPolicyOptions.Default);
+            Assert(resStation.Top1 != null && resStation.Top1.ActionType == "stop_upgrade" && resStation.Top1.GuardLocked,
+                "FillingStation must UXGuard-lock stop_upgrade when gold >= NextStarGold");
+
+            station.Self.Gold = 6;
+            var resStationPoor = TacticalEngine.Evaluate(station, null, TacticalPolicyOptions.Default);
+            Assert(resStationPoor.Top1 != null && resStationPoor.Top1.ActionType == "continue_move",
+                "FillingStation must recommend continue_move when gold < NextStarGold");
+        }
+
+        private static void TestTargetSelectSkipsAlreadyMarked()
+        {
+            // Photo 6 exact scenario: Moses picking target while Boss 天王寺雅央 already has buff 1250201!
+            int bossPacked = 4 | (1 << 8) | TargetSelectScorer.FlagTargetCanCounter | TargetSelectScorer.FlagTargetAlreadyMarked;
+            int redPacked = 6 | (6 << 8) | TargetSelectScorer.FlagTargetCanCounter | TargetSelectScorer.FlagTargetThreatensLowHpAlly;
+            int bluePacked = 5 | (0 << 8) | TargetSelectScorer.FlagTargetCanCounter;
+
+            var frame = new DecisionFrame
+            {
+                Kind = DecisionKind.TargetSelect,
+                Round = 3,
+                Difficulty = 3,
+                Signature = "TGT_MOSES_MARKED",
+                Self = new HeroSnapshot { HeroId = 125, Hp = 13, MaxHp = 13, Atk = 2, Def = 1 },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "target_monster", Label = "冰冷蓝灵 #1", Quality = 0, Cost = 5, AuxInt1 = 10, AuxInt2 = 11, AuxInt3 = bluePacked, Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "target_monster", Label = "天王寺雅央", Quality = 1, Cost = 4, AuxInt1 = 234, AuxInt2 = 240, AuxInt3 = bossPacked, Enabled = true },
+                    new LegalAction { Index = 2, ActionType = "target_monster", Label = "狂躁红灵 #1", Quality = 0, Cost = 3, AuxInt1 = 6, AuxInt2 = 6, AuxInt3 = redPacked, Enabled = true },
+                },
+            };
+
+            var res = TacticalEngine.Evaluate(frame, null, TacticalPolicyOptions.Default);
+            Assert(res.Top1 != null && res.Top1.ActionIndex != 1,
+                $"Already-marked Boss 天王寺雅央 must NEVER be Top1! Got {res.Top1?.Label}");
+            Assert(res.Top1.ActionIndex == 2,
+                $"Unmarked 狂躁红灵 (high ATK/DEF + threatens low-HP ally) should be Top1, got {res.Top1?.Label}");
+            var markedBoss = res.Ranked.Find(x => x.ActionIndex == 1);
+            Assert(markedBoss != null && markedBoss.Badge == "已标记", "Marked boss must carry 已标记 badge");
+
+            // If EVERY monster is already marked -> headline advises clicking Cancel!
+            frame.Actions[0].AuxInt3 |= TargetSelectScorer.FlagTargetAlreadyMarked;
+            frame.Actions[2].AuxInt3 |= TargetSelectScorer.FlagTargetAlreadyMarked;
+            var resAll = TacticalEngine.Evaluate(frame, null, TacticalPolicyOptions.Default);
+            Assert(resAll.Headline.Contains("取消"), "All-marked state must warn player to click Cancel, got: " + resAll.Headline);
+        }
+
+        private static void TestCrazyMosesChipPriors()
+        {
+            // Photo 5 exact scenario: Crazy Moses R2 offered 50085 电流剑, 50015 银行卡, 50007 夹心饼干-一般 + 3 rerolls
+            var frame = new DecisionFrame
+            {
+                Kind = DecisionKind.ChipSelect,
+                Round = 2,
+                Difficulty = 3,
+                Signature = "CHIP_MOSES_CRAZY_R2",
+                Self = new HeroSnapshot { HeroId = 125, Hp = 13, MaxHp = 13, RerollLeft = 3, OwnedChipIds = new int[0] },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "chip", ItemId = 50085, Label = "电流剑", Quality = 1, Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "chip", ItemId = 50015, Label = "银行卡-余额少", Quality = 1, Enabled = true },
+                    new LegalAction { Index = 2, ActionType = "chip", ItemId = 50007, Label = "夹心饼干-一般", Quality = 1, Enabled = true },
+                    new LegalAction { Index = 3, ActionType = "reroll", ItemId = 0, Label = "刷新筹码", Enabled = true },
+                },
+            };
+
+            var res = TacticalEngine.Evaluate(frame, null, TacticalPolicyOptions.Default);
+            Assert(res.Top1 != null && res.Top1.ItemId == 50085,
+                $"Empirical Crazy Moses core chip 50085 电流剑 must beat reroll & traps! Got {res.Top1?.Label} ({res.Top1?.ActionType})");
+
+            // Trap chips only (50069 孔雀扇, 50004 初级轮滑, 50082 磨刀石) -> MUST reroll!
+            var trapFrame = new DecisionFrame
+            {
+                Kind = DecisionKind.ChipSelect,
+                Round = 3,
+                Difficulty = 3,
+                Signature = "CHIP_MOSES_TRAPS",
+                Self = new HeroSnapshot { HeroId = 125, Hp = 13, MaxHp = 13, RerollLeft = 2, OwnedChipIds = new int[0] },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "chip", ItemId = 50069, Label = "孔雀扇", Quality = 1, Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "chip", ItemId = 50004, Label = "速度轮滑-初级", Quality = 1, Enabled = true },
+                    new LegalAction { Index = 2, ActionType = "chip", ItemId = 50082, Label = "磨刀石", Quality = 1, Enabled = true },
+                    new LegalAction { Index = 3, ActionType = "reroll", ItemId = 0, Label = "刷新筹码", Enabled = true },
+                },
+            };
+            var resTrap = TacticalEngine.Evaluate(trapFrame, null, TacticalPolicyOptions.Default);
+            Assert(resTrap.Top1 != null && resTrap.Top1.ActionType == "reroll",
+                $"All-trap Crazy Moses offer must recommend reroll! Got {resTrap.Top1?.Label}");
+        }
+
+        private static void TestMosesZeroDiceCombatMath()
+        {
+            // Buff 1250201: vs Moses, Boss ATK & DEF dice are FIXED at 0!
+            var baseFrame = new DecisionFrame
+            {
+                Kind = DecisionKind.FightChallenge,
+                Round = 4,
+                Difficulty = 3,
+                Signature = "MOSES_ZERO_DIE",
+                Self = new HeroSnapshot { HeroId = 125, Hp = 7, MaxHp = 11, Atk = 5, Def = 2 },
+                Fight = new FightSnapshot
+                {
+                    IsPlayerAttacker = true,
+                    IsMonsterOpponent = true,
+                    OpponentCanCounter = true,
+                    CanSkipChallenge = true,
+                    OpponentHasMosesZeroDiceMark = false,
+                    OpponentName = "天王寺雅央",
+                    OpponentHp = 234,
+                    OpponentAtkMin = 6, OpponentAtkMax = 6,
+                    OpponentDefMin = 2, OpponentDefMax = 2,
+                    SelfAtkMin = 5, SelfAtkMax = 5,
+                    SelfDefMin = 2, SelfDefMax = 2,
+                },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "challenge", Label = "攻击!", Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "skip_challenge", Label = "放过", Enabled = true },
+                },
+            };
+
+            var unmarked = TacticalEngine.Evaluate(baseFrame, null, TacticalPolicyOptions.Default);
+            double unmarkedAtkScore = unmarked.Ranked.Find(x => x.ActionType == "challenge").Score;
+
+            baseFrame.Fight.OpponentHasMosesZeroDiceMark = true;
+            var marked = TacticalEngine.Evaluate(baseFrame, null, TacticalPolicyOptions.Default);
+            double markedAtkScore = marked.Ranked.Find(x => x.ActionType == "challenge").Score;
+            Assert(markedAtkScore > unmarkedAtkScore + 1.5,
+                $"Moses 1250201 zero-dice mark must dramatically boost attack EV ({markedAtkScore:0.2} vs {unmarkedAtkScore:0.2})");
+            Assert(marked.Top1.ActionType == "challenge", "Marked Boss with 0 dice should be safe to attack for Moses");
+
+            // Mandatory fight (CanSkipChallenge = false) locks out skip_challenge
+            baseFrame.Fight.OpponentHasMosesZeroDiceMark = false;
+            baseFrame.Fight.CanSkipChallenge = false;
+            var mandatory = TacticalEngine.Evaluate(baseFrame, null, TacticalPolicyOptions.Default);
+            Assert(mandatory.Top1.ActionType == "challenge" && mandatory.Top1.GuardLocked,
+                "Mandatory fight must GuardLock challenge when skip is disabled");
+        }
+
+        private static void TestBoardTurnMosesAndStarRadar()
+        {
+            var snap = new BoardTurnSnapshot
+            {
+                Round = 3,
+                IsPveMode = true,
+                Difficulty = 3,
+                IsMyTurn = true,
+                CanMoveNow = true,
+                CanUseSkillNow = true,
+                CanPlayAnyCardNow = true,
+                Signature = "MOSES_ALL_MARKED_TURN",
+                Self = new HeroSnapshot
+                {
+                    HeroId = 125, HeroName = "摩西", Hp = 11, MaxHp = 11, Atk = 3, Def = 1,
+                    Gold = 16, Level = 0, NextStarGold = 15, SkillCd = 0, HandCount = 4, HandLimit = 8,
+                },
+                HandCards = new List<BoardHandCardInfo>
+                {
+                    new BoardHandCardInfo { SlotIndex = 0, CardGuid = 501, CardId = 20005, Name = "遥控骰子", CardType = 3, Role = 5, IsPlayableNow = true },
+                },
+                Monsters = new List<BoardMonsterInfo>
+                {
+                    new BoardMonsterInfo { Name = "天王寺雅央", Hp = 234, MaxHp = 240, Atk = 4, Def = 1, DistanceSteps = 3, MonsterTier = 1, HasSelfMark = true },
+                },
+                DicePreviews = new List<BoardDicePreview>
+                {
+                    new BoardDicePreview { DiceFace = 1, EffectiveSteps = 1, TileLabel = "普通格" },
+                    new BoardDicePreview { DiceFace = 2, EffectiveSteps = 2, TileLabel = "保障点" },
+                    new BoardDicePreview { DiceFace = 3, EffectiveSteps = 3, TileLabel = "商店" },
+                },
+            };
+
+            var plan = BoardTurnAdvisor.Evaluate(snap, TacticalPolicyOptions.Default);
+            Assert(plan.DiceRadar[1].ShortTag == "星" && plan.DiceRadar[1].IsBest,
+                "保障点 must show '星' and be Best in 1-6 radar when Gold>=NextStarGold");
+            Assert(plan.PlayableCardAdvices.Count > 0 && plan.PlayableCardAdvices[0].Badge == "控点升星",
+                "遥控骰子 must be prioritized as 控点升星 when 保障点 is in 1..6 range");
+            var skillStep = plan.Steps.Find(s => s.Kind == "skill");
+            Assert(skillStep == null || skillStep.Badge == "均已标记",
+                "Moses skill must NOT be recommended when all monsters already have 1250201 mark!");
+        }
+
+        private static void TestPlaystylePresets()
+        {
+            var riskyChallenge = new DecisionFrame
+            {
+                Kind = DecisionKind.FightChallenge,
+                Round = 5,
+                Difficulty = 3,
+                Signature = "PRESET_DIFF",
+                Self = new HeroSnapshot { HeroId = 125, Hp = 6, MaxHp = 11, Atk = 4, Def = 1 },
+                Fight = new FightSnapshot
+                {
+                    IsPlayerAttacker = true,
+                    IsMonsterOpponent = true,
+                    OpponentCanCounter = true,
+                    CanSkipChallenge = true,
+                    OpponentName = "高攻精英",
+                    OpponentHp = 14,
+                    OpponentAtkMin = 6, OpponentAtkMax = 6,
+                    OpponentDefMin = 1, OpponentDefMax = 1,
+                    SelfAtkMin = 4, SelfAtkMax = 4,
+                    SelfDefMin = 1, SelfDefMax = 1,
+                },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "challenge", Label = "攻击!", Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "skip_challenge", Label = "放过", Enabled = true },
+                },
+            };
+
+            var crazyOpt = new TacticalPolicyOptions { Preset = PlaystylePreset.CrazyHardcore };
+            var aggroOpt = new TacticalPolicyOptions { Preset = PlaystylePreset.AggressiveCarry };
+            double crazyScore = TacticalEngine.Evaluate(riskyChallenge, null, crazyOpt).Ranked.Find(x => x.ActionType == "challenge").Score;
+            double aggroScore = TacticalEngine.Evaluate(riskyChallenge, null, aggroOpt).Ranked.Find(x => x.ActionType == "challenge").Score;
+            Assert(aggroScore > crazyScore + 0.5,
+                $"AggressiveCarry ({aggroScore:0.2}) must value risky attack higher than CrazyHardcore ({crazyScore:0.2})");
         }
 
         private static void TestJsonCodecAndSidecarReply()

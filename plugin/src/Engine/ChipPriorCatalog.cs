@@ -137,8 +137,9 @@ namespace XingShu.Advisor.Engine
             return _cards.TryGetValue(cardId, out var c) && !string.IsNullOrEmpty(c.Name) ? c.Name : ("卡牌#" + cardId);
         }
 
-        public static AdvisorResult ScoreChipDecision(DecisionFrame frame)
+        public static AdvisorResult ScoreChipDecision(DecisionFrame frame, TacticalPolicyOptions policy = null)
         {
+            policy = policy ?? TacticalPolicyOptions.Default;
             var result = new AdvisorResult
             {
                 Kind = DecisionKind.ChipSelect,
@@ -150,6 +151,7 @@ namespace XingShu.Advisor.Engine
             HeroTacticalProfile heroProfile = HeroTacticalCatalog.GetHero(self.HeroId);
             bool hasHero = TryGetHero(self.HeroId, out HeroPriorEntry heroMeta);
             int heroMask = hasHero ? heroMeta.ArchetypeMask : (int)(ChipArchetypeFlags.Attack | ChipArchetypeFlags.Card);
+            bool isCrazyOrHardcore = policy.Preset == PlaystylePreset.CrazyHardcore || frame.Difficulty >= 3;
 
             // Aggregate owned build archetypes + detect owned chip duplicates
             var ownedSet = new HashSet<int>();
@@ -173,6 +175,7 @@ namespace XingShu.Advisor.Engine
 
             var scored = new List<ActionRecommendation>(frame.Actions.Count);
             double bestChipScore = double.NegativeInfinity;
+            bool hasEmpiricalCoreOnScreen = false;
             LegalAction rerollAction = null;
 
             for (int i = 0; i < frame.Actions.Count; i++)
@@ -270,11 +273,45 @@ namespace XingShu.Advisor.Engine
                 // 6) Already-owned diminishing / duplicate guard
                 double dupPenalty = ownedSet.Contains(chipId) ? -0.90 : 0.0;
 
-                double total = qScore + globalScore + heroScore + synScore + tempoScore + dupPenalty;
+                // 7) Empirical Crazy-Moses (5,962-match) refinement & Playstyle/Team-Coop adjustment
+                double empiricalBonus = 0.0;
+                string empiricalNote = "";
+                if (self.HeroId == 125 && dupPenalty >= 0.0)
+                {
+                    empiricalBonus = HeroTacticalCatalog.GetCrazyMosesChipAdjustment(
+                        chipId, self.OwnedChipIds, isCrazyOrHardcore, out empiricalNote, out bool isCore);
+                    if (isCore) hasEmpiricalCoreOnScreen = true;
+                }
+
+                // Playstyle & Team-Coop adjustments
+                double policyBonus = 0.0;
+                if (policy.TeamCoopPriority && self.IsPveMode)
+                {
+                    if (chipId == 50041 || (chipMask & (int)ChipArchetypeFlags.Support) != 0)
+                    {
+                        policyBonus += policy.Preset == PlaystylePreset.TeamSupport ? 0.55 : 0.22;
+                    }
+                    if (self.TeamLowHpCount > 0 && (chipMask & (int)(ChipArchetypeFlags.Support | ChipArchetypeFlags.Defense)) != 0)
+                    {
+                        policyBonus += 0.25;
+                    }
+                }
+                if (policy.Preset == PlaystylePreset.CrazyHardcore)
+                {
+                    if ((chipMask & (int)(ChipArchetypeFlags.Attack | ChipArchetypeFlags.Defense)) != 0) policyBonus += 0.16;
+                }
+                else if (policy.Preset == PlaystylePreset.AggressiveCarry)
+                {
+                    if ((chipMask & (int)(ChipArchetypeFlags.Attack | ChipArchetypeFlags.Card)) != 0) policyBonus += 0.24;
+                }
+
+                double total = qScore + globalScore + heroScore + synScore + tempoScore + dupPenalty + empiricalBonus + policyBonus;
                 if (total > bestChipScore) bestChipScore = total;
 
                 // Concise human-readable tactical rationale
-                string reason = BuildChipReason(hasHeroAff, aff, globalPr, synHits, quality, dupPenalty < 0, chipMask, heroMask);
+                string reason = !string.IsNullOrEmpty(empiricalNote) && dupPenalty >= 0.0
+                    ? empiricalNote
+                    : BuildChipReason(hasHeroAff, aff, globalPr, synHits, quality, dupPenalty < 0, chipMask, heroMask);
                 scored.Add(new ActionRecommendation
                 {
                     ActionIndex = act.Index,
@@ -289,9 +326,18 @@ namespace XingShu.Advisor.Engine
             // Evaluate reroll option if player has rerolls remaining
             if (rerollAction != null && rerollAction.Enabled && self.RerollLeft > 0)
             {
-                // Threshold: if best offered chip is weak (< 1.45), reroll is strongly attractive
-                double rerollThreshold = frame.Round >= 5 ? 1.55 : 1.38;
-                double rerollScore = rerollThreshold + (self.RerollLeft >= 2 ? 0.12 : 0.0);
+                // Threshold: if best offered chip is weak (< 1.45), reroll is strongly attractive.
+                // Never tell Moses (or CrazyHardcore) to throw away an empirical Tier-S core chip!
+                double rerollThreshold = frame.Round >= 5 ? 1.52 : 1.32;
+                if (isCrazyOrHardcore && hasEmpiricalCoreOnScreen)
+                {
+                    rerollThreshold -= 0.30;
+                }
+                double rerollScore = rerollThreshold + (self.RerollLeft >= 2 ? 0.10 : 0.0);
+                if (hasEmpiricalCoreOnScreen && bestChipScore >= 1.55)
+                {
+                    rerollScore = Math.Min(rerollScore, bestChipScore - 0.55);
+                }
                 scored.Add(new ActionRecommendation
                 {
                     ActionIndex = rerollAction.Index,
@@ -301,7 +347,7 @@ namespace XingShu.Advisor.Engine
                     Score = rerollScore,
                     Reason = bestChipScore < rerollScore
                         ? $"当前三选一契合度偏低，剩余{self.RerollLeft}次刷新建议重随"
-                        : "当前已有高契合筹码，可保留刷新次数",
+                        : "当前已有核心筹码，保留刷新留给后续关键轮",
                 });
             }
 

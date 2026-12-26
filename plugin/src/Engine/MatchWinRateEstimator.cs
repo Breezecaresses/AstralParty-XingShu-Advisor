@@ -154,6 +154,7 @@ namespace XingShu.Advisor.Engine
             double hpSum = self.MaxHp > 0 ? Clamp((double)self.Hp / self.MaxHp, 0.0, 1.0) : 1.0;
             double teamAtk = Math.Max(1, self.Atk);
             int teamGold = Math.Max(0, self.Gold);
+            double starSum = Math.Max(0, self.Level);
 
             for (int i = 0; i < snap.Teammates.Count; i++)
             {
@@ -165,6 +166,21 @@ namespace XingShu.Advisor.Engine
                 }
                 teamAtk += Math.Max(1, tm.Atk);
                 teamGold += Math.Max(0, tm.Gold);
+                starSum += Math.Max(0, tm.Level);
+            }
+
+            // Empirical Star-Up Tempo Factor (calibrated from 96,774 Crazy PVE matches: 3★=97.5% vs 1★=75.5%!)
+            double avgStars = starSum / Math.Max(1, totalHeroes);
+            double expectedStarsByRound = snap.Round <= 2 ? 0.25 : Math.Min(2.85, (snap.Round - 2) * 0.42);
+            double starTempoLogit = Clamp((avgStars - expectedStarsByRound) * 0.58, -0.85, 0.90);
+            if (Math.Abs(starTempoLogit) >= 0.12)
+            {
+                logit += starTempoLogit;
+                factors.Add(new WinRateFactor
+                {
+                    Label = starTempoLogit >= 0 ? "团队升星" : "升星偏慢",
+                    DeltaPercent = starTempoLogit * 20.0,
+                });
             }
 
             double aliveRatio = (double)aliveHeroes / Math.Max(1, totalHeroes);

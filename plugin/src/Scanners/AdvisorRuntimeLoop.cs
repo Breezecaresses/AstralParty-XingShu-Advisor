@@ -36,6 +36,8 @@ namespace XingShu.Advisor.Scanners
 
         private int _focusedPopupIndex = -1;
         private string _focusedTurnKey = "";
+        private ScanContext _latestPopupScan;
+        private BoardTurnScanContext _latestBoardScan;
 
         public bool IsSessionHidden => _sessionHidden;
 
@@ -67,12 +69,7 @@ namespace XingShu.Advisor.Scanners
                 _config,
                 onReconnectSidecar: ForceReconnectSidecar,
                 onSessionHide: () => SetSessionHidden(true),
-                onFocusRequested: (popupIdx, turnKey) =>
-                {
-                    _focusedPopupIndex = popupIdx;
-                    _focusedTurnKey = turnKey ?? "";
-                    _nextScanTime = 0f;
-                });
+                onActionRequested: HandleCopilotActionRequested);
 
             ApplyConfig();
             if (_config != null)
@@ -116,6 +113,32 @@ namespace XingShu.Advisor.Scanners
             SetSessionHidden(!_sessionHidden);
         }
 
+        private void HandleCopilotActionRequested(int popupIdx, string turnKey, bool allowPveExecute)
+        {
+            _focusedPopupIndex = popupIdx;
+            _focusedTurnKey = turnKey ?? "";
+            _nextScanTime = 0f;
+
+            if (_config == null || _config.CopilotClickMode <= 0) return;
+
+            string feedback = "";
+            if (popupIdx >= 0 && _latestPopupScan != null)
+            {
+                feedback = CopilotActionBridge.HandlePopupActionClick(
+                    _latestPopupScan, popupIdx, _config.CopilotClickMode, allowPveExecute);
+            }
+            else if (!string.IsNullOrEmpty(turnKey) && _latestBoardScan != null)
+            {
+                feedback = CopilotActionBridge.HandleBoardTurnClick(
+                    _latestBoardScan, turnKey, _config.CopilotClickMode, allowPveExecute);
+            }
+
+            if (!string.IsNullOrEmpty(feedback))
+            {
+                _copilot?.SetActionFeedback(feedback);
+            }
+        }
+
         public void ForceReconnectSidecar()
         {
             if (_config == null || _tcpClient == null) return;
@@ -125,8 +148,8 @@ namespace XingShu.Advisor.Scanners
                 _config.Save();
                 return;
             }
-            _tcpClient.Configure(false, _config.SidecarHost, _config.SidecarPort, "0.4.0");
-            _tcpClient.Configure(true, _config.SidecarHost, _config.SidecarPort, "0.4.0");
+            _tcpClient.Configure(false, _config.SidecarHost, _config.SidecarPort, "0.5.0");
+            _tcpClient.Configure(true, _config.SidecarHost, _config.SidecarPort, "0.5.0");
             _lastSubmittedSig = "";
             _nextScanTime = 0f;
         }
@@ -135,7 +158,7 @@ namespace XingShu.Advisor.Scanners
         {
             if (_config == null) return;
             if (_recorder != null) _recorder.Enabled = _config.RecordDecisionFrames;
-            _tcpClient?.Configure(_config.Enabled && _config.EnableOnnxSidecar, _config.SidecarHost, _config.SidecarPort, "0.4.0");
+            _tcpClient?.Configure(_config.Enabled && _config.EnableOnnxSidecar, _config.SidecarHost, _config.SidecarPort, "0.5.0");
             _copilot?.ForceRefresh();
             _nextScanTime = 0f;
             if (!_config.Enabled)
@@ -165,8 +188,11 @@ namespace XingShu.Advisor.Scanners
                     MatchWinRateEstimator.ResetMatchTracking(roomId);
                 }
 
-                // 1) Scan modal decision windows first (Relic / Shop / Fight / RemoteDice)
+                TacticalPolicyOptions policy = _config.ToPolicyOptions();
+
+                // 1) Scan modal decision windows first (Fight / FillingStation / Target / Relic / Shop / RemoteDice / Fork)
                 ScanContext popupScan = GameStateReader.ScanActiveDecision(_config);
+                _latestPopupScan = popupScan;
                 AdvisorResult popupResult = null;
                 if (popupScan?.Frame != null && popupScan.Frame.Kind != DecisionKind.None)
                 {
@@ -193,7 +219,7 @@ namespace XingShu.Advisor.Scanners
                         _tcpClient.TryGetLatestResult(frame.Signature, out p2);
                     }
 
-                    popupResult = TacticalEngine.Evaluate(frame, p2);
+                    popupResult = TacticalEngine.Evaluate(frame, p2, policy);
                     _recorder?.RecordIfNew(frame, popupResult);
                 }
                 else
@@ -209,9 +235,10 @@ namespace XingShu.Advisor.Scanners
                 if (inBattle && _config.EnableBoardTurnAdvisor)
                 {
                     boardScan = GameStateReader.ScanBoardTurn(_config);
+                    _latestBoardScan = boardScan;
                     if (boardScan?.Snapshot != null)
                     {
-                        boardPlan = BoardTurnAdvisor.Evaluate(boardScan.Snapshot);
+                        boardPlan = BoardTurnAdvisor.Evaluate(boardScan.Snapshot, policy);
                         _lastBoardPhase = boardPlan.PhaseLabel;
                         _lastHeroTag = boardPlan.HeroTag;
                         _lastWinRateTag = boardPlan.WinRate != null
@@ -227,6 +254,7 @@ namespace XingShu.Advisor.Scanners
                 }
                 else
                 {
+                    _latestBoardScan = null;
                     _lastBoardPhase = "";
                     _lastHeroTag = "";
                     _lastWinRateTag = "";
@@ -250,10 +278,12 @@ namespace XingShu.Advisor.Scanners
                 bool hasAnyActiveState = popupResult != null || boardPlan != null;
                 bool showCopilot = hasAnyActiveState && _config.ShowHud && !_sessionHidden;
                 bool elevateModal = popupResult != null && popupScan != null && !popupScan.IsWorldOverlayOnly;
+                bool isPveMode = popupScan != null ? popupScan.IsPveMode : (boardScan != null && boardScan.IsPveMode);
                 _copilot?.Render(
                     preferredContainer: battleRoot,
                     elevateAbovePopups: elevateModal,
                     popupSortingOrder: popupScan != null ? popupScan.WindowSortingOrder : 0,
+                    isPveMode: isPveMode,
                     popupResult: popupResult,
                     turnPlan: boardPlan,
                     sidecarStatus: SidecarStatusDetail,

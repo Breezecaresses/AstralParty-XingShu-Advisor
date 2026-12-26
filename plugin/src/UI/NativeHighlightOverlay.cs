@@ -95,13 +95,14 @@ namespace XingShu.Advisor.UI
                 bool isFocused = focusedActionIndex >= 0 && rec.ActionIndex == focusedActionIndex;
                 bool isTop1 = rank == 0;
                 bool isTop2 = rank == 1 && rec.Probability >= 0.16;
-                bool isBlocked = rec.GuardLocked && rec.Score <= -4.0;
+                bool isAlreadyMarked = string.Equals(rec.Badge, "已标记", StringComparison.Ordinal);
+                bool isBlocked = (rec.GuardLocked && rec.Score <= -4.0) || isAlreadyMarked;
                 bool isSkipBtn = string.Equals(rec.ActionType, "skip_shop", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(rec.ActionType, "finish_cards", StringComparison.OrdinalIgnoreCase);
 
                 // Keep leave/skip buttons uncluttered unless they are actually Top-1 or user-focused!
                 if (isSkipBtn && !isTop1 && !isFocused) continue;
-                if (rank > 2 && !isFocused && string.IsNullOrEmpty(rec.Badge)) continue;
+                if (rank > 2 && !isFocused && !isAlreadyMarked && string.IsNullOrEmpty(rec.Badge)) continue;
 
                 int pct = (int)Math.Round(rec.Probability * 100.0);
                 string tag = string.IsNullOrEmpty(rec.Badge) ? ("#" + (rank + 1)) : rec.Badge;

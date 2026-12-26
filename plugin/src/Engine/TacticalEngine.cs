@@ -13,14 +13,18 @@ namespace XingShu.Advisor.Engine
     /// </summary>
     public static class TacticalEngine
     {
-        public static AdvisorResult Evaluate(DecisionFrame frame, AdvisorResult phase2Candidate = null)
+        public static AdvisorResult Evaluate(
+            DecisionFrame frame,
+            AdvisorResult phase2Candidate = null,
+            TacticalPolicyOptions policy = null)
         {
             if (frame == null || frame.Kind == DecisionKind.None || frame.Actions == null || frame.Actions.Count == 0)
             {
                 return new AdvisorResult { Kind = DecisionKind.None };
             }
 
-            AdvisorResult p1 = EvaluatePhase1(frame);
+            policy = policy ?? TacticalPolicyOptions.Default;
+            AdvisorResult p1 = EvaluatePhase1(frame, policy);
 
             if (phase2Candidate == null || phase2Candidate.Ranked == null || phase2Candidate.Ranked.Count == 0)
             {
@@ -30,26 +34,29 @@ namespace XingShu.Advisor.Engine
             return FuseWithUxGuard(frame, p1, phase2Candidate);
         }
 
-        public static AdvisorResult EvaluatePhase1(DecisionFrame frame)
+        public static AdvisorResult EvaluatePhase1(DecisionFrame frame, TacticalPolicyOptions policy = null)
         {
+            policy = policy ?? TacticalPolicyOptions.Default;
             switch (frame.Kind)
             {
                 case DecisionKind.ChipSelect:
-                    return ChipPriorCatalog.ScoreChipDecision(frame);
+                    return ChipPriorCatalog.ScoreChipDecision(frame, policy);
                 case DecisionKind.ShopBuy:
-                    return ShopScorer.ScoreShopDecision(frame);
+                    return ShopScorer.ScoreShopDecision(frame, policy);
                 case DecisionKind.FightDefendDodge:
-                    return CombatAdvisorMath.ScoreDefendDodge(frame);
+                    return CombatAdvisorMath.ScoreDefendDodge(frame, policy);
                 case DecisionKind.FightChallenge:
-                    return CombatAdvisorMath.ScoreChallengeDecision(frame);
+                    return CombatAdvisorMath.ScoreChallengeDecision(frame, policy);
                 case DecisionKind.FightCard:
-                    return CombatAdvisorMath.ScoreBattleCards(frame);
+                    return CombatAdvisorMath.ScoreBattleCards(frame, policy);
                 case DecisionKind.MoveDice:
-                    return MoveRouteScorer.ScoreMoveDiceDecision(frame);
+                    return MoveRouteScorer.ScoreMoveDiceDecision(frame, policy);
                 case DecisionKind.ForkRoute:
-                    return MoveRouteScorer.ScoreForkRouteDecision(frame);
+                    return MoveRouteScorer.ScoreForkRouteDecision(frame, policy);
                 case DecisionKind.TargetSelect:
-                    return TargetSelectScorer.ScoreTargetDecision(frame);
+                    return TargetSelectScorer.ScoreTargetDecision(frame, policy);
+                case DecisionKind.FillingStation:
+                    return MoveRouteScorer.ScoreFillingStationDecision(frame, policy);
                 default:
                     return new AdvisorResult { Kind = frame.Kind, FrameSignature = frame.Signature ?? "" };
             }
@@ -62,11 +69,12 @@ namespace XingShu.Advisor.Engine
         /// </summary>
         public static AdvisorResult FuseWithUxGuard(DecisionFrame frame, AdvisorResult p1, AdvisorResult p2)
         {
-            // Rule 1: Combat exact arithmetic locks ALWAYS override neural output
+            // Rule 1: Combat exact arithmetic & Star-Up station locks ALWAYS override neural output
             bool p1TopLocked = p1?.Top1 != null && p1.Top1.GuardLocked &&
                 (frame.Kind == DecisionKind.FightDefendDodge
                  || frame.Kind == DecisionKind.FightChallenge
-                 || frame.Kind == DecisionKind.FightCard);
+                 || frame.Kind == DecisionKind.FightCard
+                 || frame.Kind == DecisionKind.FillingStation);
 
             if (p1TopLocked)
             {

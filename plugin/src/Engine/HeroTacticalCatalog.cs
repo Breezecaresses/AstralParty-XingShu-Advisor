@@ -189,7 +189,7 @@ namespace XingShu.Advisor.Engine
             AddHero(122, "梅加斯", "炮台爆发", "轨道轰炸", SkillTargetPolicy.SelfBurstHighHand,   1.65, 0.75, 1.55, 1.05, 1.30, 1.05, 0.85, 1.10, 1.30, 0.72);
             AddHero(123, "姬梦朝", "溢疗赋能", "白泽赐福", SkillTargetPolicy.HighestAtkAlly,      1.05, 0.95, 1.35, 1.40, 1.05, 1.10, 0.95, 1.10, 1.00, 0.78);
             AddHero(124, "照",     "狐火协同", "降神", SkillTargetPolicy.HighestAtkAlly,          1.00, 1.25, 1.40, 1.00, 1.05, 1.05, 1.30, 1.05, 1.15, 0.68);
-            AddHero(125, "摩西",   "反击破绽", "弱点反击", SkillTargetPolicy.HighHpBossDebuff,    0.95, 1.15, 1.40, 1.05, 0.95, 1.05, 1.20, 1.40, 1.35, 0.65);
+            AddHero(125, "摩西",   "破绽主C·反击", "弱点反击", SkillTargetPolicy.HighHpBossDebuff, 0.95, 1.25, 1.50, 1.20, 1.00, 1.15, 1.40, 1.50, 1.45, 0.65);
             AddHero(126, "真梦梓", "群抽发牌", "连锁反应", SkillTargetPolicy.SelfCardCombo,       1.25, 0.95, 1.45, 1.00, 1.25, 1.15, 1.00, 1.05, 1.00, 0.70);
             AddHero(127, "邦妮",   "线索易伤", "隐匿行动", SkillTargetPolicy.HighHpBossDebuff,    1.10, 1.10, 1.40, 1.00, 1.10, 1.20, 1.20, 1.05, 1.35, 0.68);
             AddHero(128, "玲玲",   "冲锋聚怪", "阻拦冲撞", SkillTargetPolicy.SelfMoveSpeedBurst,  1.00, 1.20, 1.40, 1.10, 1.00, 1.55, 1.30, 1.25, 1.15, 0.68);
@@ -284,6 +284,173 @@ namespace XingShu.Advisor.Engine
             for (int id = 21026; id <= 21031; id++)
             {
                 Cards[id] = new CardTacticalSpec(id, CardSemanticRole.BuildingCard, grantsExtraPlay: true);
+            }
+        }
+
+        // Exact self-mark / debuff buff IDs verified from Astral Party 3.3.0 Buff TextAsset
+        private static readonly int[] EmptyBuffIds = new int[0];
+        private static readonly int[] MosesMarkBuffIds = { 1250201, 1250101 };    // PVE 弱点反击(怪攻防骰归0) / PVP 弱点解析
+        private static readonly int[] HaiqingMarkBuffIds = { 1140101, 1140102 };  // 虚弱印记
+        private static readonly int[] BonnieMarkBuffIds = { 1270101, 1270201 };   // 秘密调查
+        private static readonly int[] HiroMarkBuffIds = { 3071202, 3071402 };     // 不正确
+        private static readonly int[] TeruMarkBuffIds = { 1241101 };              // 狐火
+
+        public const int MosesPveZeroDiceBuffId = 1250201;
+        public const int MosesPvePassiveStackBuffId = 1251201;
+
+        public static int[] GetHeroMarkBuffIds(int heroId)
+        {
+            switch (heroId)
+            {
+                case 125: return MosesMarkBuffIds;
+                case 114: return HaiqingMarkBuffIds;
+                case 127: return BonnieMarkBuffIds;
+                case 307: return HiroMarkBuffIds;
+                case 124: return TeruMarkBuffIds;
+                default: return EmptyBuffIds;
+            }
+        }
+
+        public static int GetFallbackNextStarGold(int level)
+        {
+            if (level >= 3) return 0;
+            if (level <= 0) return 10;
+            if (level == 1) return 20;
+            return 30;
+        }
+
+        public static int ResolveEffectiveStarCost(Protocol.HeroSnapshot self)
+        {
+            if (self == null || self.Level >= 3) return 0;
+            if (self.NextStarGold > 0) return self.NextStarGold;
+            return GetFallbackNextStarGold(self.Level);
+        }
+
+        // Empirical Crazy-difficulty Moses (Hero 125) chip adjustments mined from 5,962 Crazy matches
+        // (1,521 full chip builds, 96.84% baseline clear rate). Positive = core/synergy, negative = trap.
+        private static readonly Dictionary<int, (double delta, string note)> CrazyMosesChipAdjustments =
+            new Dictionary<int, (double, string)>(48)
+        {
+            // Tier S+ Core (empirical 97.3% - 99.0% clear rate on Crazy Moses)
+            [50011] = (0.88, "疯狂摩西核心(47.3%选用·98.5%通关)"),       // 美工刀-锋利
+            [50003] = (0.85, "疯狂摩西核心(46.7%选用·98.3%通关)"),       // 拳击手套-高级
+            [50090] = (0.84, "疯狂摩西神装(15.8%选用·98.8%通关)"),       // 永动机
+            [50091] = (0.82, "疯狂摩西充能主核(24.9%选用·98.7%通关)"),   // 电磁炮
+            [50085] = (0.78, "疯狂摩西充能核心(24.6%选用·97.3%通关)"),   // 电流剑
+            [50098] = (0.76, "疯狂摩西高胜核心(12.6%选用·99.0%通关)"),   // 魔法扫帚
+            [50089] = (0.74, "疯狂摩西充能终核(98.8%通关)"),             // 电流核心
+            [50044] = (0.72, "疯狂摩西高频核心(36.5%选用·98.0%通关)"),   // 鹰眼瞄具
+            [50010] = (0.68, "疯狂摩西高频核心(43.9%选用·97.6%通关)"),   // 美工刀-初级
+            [50092] = (0.68, "疯狂摩西核心(28.1%选用·98.1%通关)"),       // 放大镜
+            [50006] = (0.68, "疯狂摩西机动核心(18.6%选用·98.6%通关)"),   // 速度轮滑-高级
+            [50052] = (0.66, "疯狂摩西高频核心(42.1%选用·97.5%通关)"),   // 普通瞄具
+            [50022] = (0.66, "疯狂摩西保命核心(29.9%选用·98.0%通关)"),   // 医疗箱-完备治疗
+            [50025] = (0.65, "疯狂摩西充能电池(35.0%选用·97.9%通关)"),   // 额外电池
+            [50086] = (0.64, "疯狂摩西免死保底(15.7%选用·98.3%通关)"),   // 安全气囊
+            [50099] = (0.62, "疯狂摩西高频闪避(39.5%选用·97.5%通关)"),   // 小白鸟
+            [50034] = (0.62, "疯狂摩西血量续航(13.5%选用·98.5%通关)"),   // 大碗炖肉
+            [50040] = (0.60, "疯狂摩西防反护盾(28.5%选用·97.7%通关)"),   // 缓冲盾牌
+            [50083] = (0.56, "疯狂摩西循环充能(19.5%选用·97.6%通关)"),   // 循环往复
+            [50009] = (0.55, "疯狂摩西血上限核(26.0%选用·98.0%通关)"),   // 夹心饼干-美味
+            [50041] = (0.54, "疯狂摩西团队协同(13.2%选用·98.0%通关)"),   // 友情徽章
+            [50024] = (0.52, "疯狂摩西攻防增幅(12.2%选用·97.3%通关)"),   // 肾上腺素-高效
+            [50043] = (0.52, "疯狂摩西星币增伤(10.0%选用·98.0%通关)"),   // 星币锤
+            [50027] = (0.50, "疯狂摩西稳定续航(8.8%选用·97.8%通关)"),    // 维生素药丸
+            [50002] = (0.48, "疯狂摩西前期强力(26.3%选用·97.0%通关)"),   // 拳击手套-中级
+            [50065] = (0.46, "疯狂摩西高频闪避(44.0%选用)"),             // 优雅之羽
+            [50046] = (0.45, "疯狂摩西标靶输出(21.6%选用)"),             // 标靶
+
+            // Proven Trap / Underperforming Chips on Crazy Moses (89.8% - 95.1% clear rate)
+            [50069] = (-0.85, "疯狂摩西实测陷阱(仅89.8%通关，建议避开)"), // 孔雀扇
+            [50004] = (-0.70, "疯狂摩西弱过渡(仅91.9%通关)"),             // 速度轮滑-初级
+            [50028] = (-0.68, "疯狂摩西低收益陷阱(92.0%通关)"),           // 大背包
+            [50082] = (-0.65, "疯狂摩西实测陷阱(92.8%通关)"),             // 磨刀石
+            [50066] = (-0.58, "疯狂摩西低契合(93.3%通关，偏向效果C)"),    // 探天卫星
+            [50007] = (-0.55, "疯狂摩西白板陷阱(93.6%通关，不建议选)"),   // 夹心饼干-一般
+            [50067] = (-0.50, "疯狂摩西低契合(94.1%通关)"),               // 飞羽手环
+            [50056] = (-0.48, "疯狂摩西偏弱筹码(94.4%通关)"),             // 惊涛御守
+            [50015] = (-0.45, "疯狂摩西弱经济(94.7%通关)"),               // 银行卡-余额少
+            [50008] = (-0.30, "疯狂摩西偏弱过渡(95.1%通关)"),             // 夹心饼干-可口
+        };
+
+        // Proven 100.0% clear-rate synergy pairs (n=68..129) + charge core links on Crazy Moses
+        private static readonly (int a, int b)[] CrazyMosesSynergyPairs =
+        {
+            (50003, 50090), (50091, 50092), (50011, 50027), (50011, 50086),
+            (50024, 50052), (50046, 50092), (50034, 50065), (50006, 50040),
+            (50006, 50092), (50024, 50044), (50052, 50090), (50083, 50091),
+            (50044, 50090), (50085, 50090), (50085, 50091), (50085, 50089),
+            (50085, 50083), (50085, 50025),
+        };
+
+        public static double GetCrazyMosesChipAdjustment(
+            int chipId,
+            int[] ownedChipIds,
+            bool emphasizeCrazy,
+            out string empiricalNote,
+            out bool isCoreChip)
+        {
+            empiricalNote = "";
+            isCoreChip = false;
+            double scale = emphasizeCrazy ? 1.15 : 0.95;
+            double delta = 0.0;
+
+            if (CrazyMosesChipAdjustments.TryGetValue(chipId, out var entry))
+            {
+                delta += entry.delta * scale;
+                empiricalNote = entry.note;
+                if (entry.delta >= 0.48) isCoreChip = true;
+            }
+
+            if (ownedChipIds != null && ownedChipIds.Length > 0)
+            {
+                int pairHits = 0;
+                for (int i = 0; i < CrazyMosesSynergyPairs.Length; i++)
+                {
+                    var pair = CrazyMosesSynergyPairs[i];
+                    int partner = pair.a == chipId ? pair.b : (pair.b == chipId ? pair.a : 0);
+                    if (partner <= 0) continue;
+                    for (int k = 0; k < ownedChipIds.Length; k++)
+                    {
+                        if (ownedChipIds[k] == partner)
+                        {
+                            pairHits++;
+                            break;
+                        }
+                    }
+                }
+                if (pairHits > 0)
+                {
+                    delta += Math.Min(0.75, pairHits * 0.40) * scale;
+                    isCoreChip = true;
+                    empiricalNote = string.IsNullOrEmpty(empiricalNote)
+                        ? $"命中疯狂摩西100%通关组合联动(×{pairHits})"
+                        : $"{empiricalNote} · 满胜率联动";
+                }
+            }
+
+            return delta;
+        }
+
+        /// <summary>
+        /// Empirical card affinity bonus for Crazy Moses mined from 289 live Crazy Moses rooms.
+        /// Top held cards: 防御(大/特大/中), 攻击(大/特大), 闪避反击(10014), 暗影突袭(10008), 遥控骰子, 汉堡.
+        /// </summary>
+        public static double GetCrazyMosesCardBonus(int cardId)
+        {
+            switch (cardId)
+            {
+                case 10006: return 0.34; // 防御(特大)
+                case 10004: return 0.32; // 防御(大)
+                case 10014: return 0.36; // 闪避反击 (绝配摩西闪避被动!)
+                case 10005: return 0.30; // 攻击(特大)
+                case 10003: return 0.28; // 攻击(大)
+                case 10008: return 0.28; // 暗影突袭
+                case 10002: return 0.18; // 防御(中)
+                case 20005: return 0.24; // 遥控骰子
+                case 20014: return 0.18; // 汉堡
+                case 21006: return 0.18; // 奢华大餐
+                default: return 0.0;
             }
         }
     }

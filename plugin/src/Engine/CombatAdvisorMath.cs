@@ -109,22 +109,38 @@ namespace XingShu.Advisor.Engine
         }
 
         /// <summary>
-        /// Astral Party dodge rule: defender rolls 1..6 and succeeds if dodgeRoll > attackerDie.
-        /// Wait: if attackerDie is revealed (1..6), success = (6 - attackerDie) / 6 (if attackerDie=6 -> 0%).
-        /// If attackerDie is unknown (uniform 1..6), P(D_dodge > D_atk) = 15/36 = 41.67%.
+        /// Astral Party dodge rule: defender rolls minDodgeDie..6 (normally 1..6; Moses passive 1251201 adds +1 min die per stack)
+        /// and succeeds if dodgeRoll > attackerDie (0 if opponent has Moses mark 1250201!).
         /// </summary>
-        public static double ComputeDodgeSuccessProbability(int revealedAttackerDie, bool dodgeAvailable)
+        public static double ComputeDodgeSuccessProbability(
+            int revealedAttackerDie,
+            bool dodgeAvailable,
+            int minDodgeDie = 1,
+            bool opponentZeroDie = false)
         {
             if (!dodgeAvailable) return 0.0;
+            int dMin = Math.Max(1, Math.Min(6, minDodgeDie));
+            int dCount = 6 - dMin + 1;
+            if (opponentZeroDie) return 1.0; // 1..6 > 0 always succeeds!
             if (revealedAttackerDie >= 1 && revealedAttackerDie <= 6)
             {
-                return Math.Max(0.0, (6 - revealedAttackerDie) / 6.0);
+                int wins = Math.Max(0, 6 - Math.Max(revealedAttackerDie, dMin - 1));
+                return (double)wins / dCount;
             }
-            return 15.0 / 36.0;
+            int totalWins = 0;
+            for (int a = 1; a <= 6; a++)
+            {
+                for (int d = dMin; d <= 6; d++)
+                {
+                    if (d > a) totalWins++;
+                }
+            }
+            return (double)totalWins / (6.0 * dCount);
         }
 
-        public static AdvisorResult ScoreDefendDodge(DecisionFrame frame)
+        public static AdvisorResult ScoreDefendDodge(DecisionFrame frame, TacticalPolicyOptions policy = null)
         {
+            policy = policy ?? TacticalPolicyOptions.Default;
             var result = new AdvisorResult
             {
                 Kind = DecisionKind.FightDefendDodge,
@@ -138,9 +154,11 @@ namespace XingShu.Advisor.Engine
 
             var d6 = DiscreteDist.Uniform(1, 6);
             var atkBase = DiscreteDist.Uniform(ft.OpponentAtkMin, Math.Max(ft.OpponentAtkMin, ft.OpponentAtkMax));
-            var atkDie = (ft.RevealedAttackerDie >= 1 && ft.RevealedAttackerDie <= 6)
-                ? DiscreteDist.Fixed(ft.RevealedAttackerDie)
-                : d6;
+            var atkDie = ft.OpponentHasMosesZeroDiceMark
+                ? DiscreteDist.Fixed(0)
+                : ((ft.RevealedAttackerDie >= 1 && ft.RevealedAttackerDie <= 6)
+                    ? DiscreteDist.Fixed(ft.RevealedAttackerDie)
+                    : d6);
             var atkTotal = DiscreteDist.Convolve(atkBase, atkDie);
 
             var defBase = DiscreteDist.Uniform(ft.SelfDefMin, Math.Max(ft.SelfDefMin, ft.SelfDefMax));
@@ -149,8 +167,10 @@ namespace XingShu.Advisor.Engine
             CombatOutcome defendOutcome = EvaluateAttackVsDefense(atkTotal, defTotal, effectiveHp, ft.BonusDamage);
             double defendSurvive = Clamp01(1.0 - defendOutcome.KoProbability);
 
-            // Dodge: on success -> 0 damage; on fail -> take full atkTotal + bonusDamage (no defense reduction!)
-            double dodgeSuccess = ComputeDodgeSuccessProbability(ft.RevealedAttackerDie, ft.DodgeAvailable);
+            // Dodge: account for Moses passive 1251201 (+1 min dodge die per stack) and 1250201 (monster die=0)!
+            int minDodgeDie = self.HeroId == 125 ? Math.Min(6, 1 + Math.Max(0, self.MosesPassiveStacks)) : 1;
+            double dodgeSuccess = ComputeDodgeSuccessProbability(
+                ft.RevealedAttackerDie, ft.DodgeAvailable, minDodgeDie, ft.OpponentHasMosesZeroDiceMark);
             double dodgeFailSurvive = 0.0;
             double dodgeFailExpDmg = 0.0;
             for (int i = 0; i < atkTotal.Probs.Length; i++)
@@ -164,14 +184,14 @@ namespace XingShu.Advisor.Engine
                 : 0.0;
             double dodgeExpDmg = ft.DodgeAvailable ? (1.0 - dodgeSuccess) * dodgeFailExpDmg : 99.0;
 
-            // Utility: prioritize survival heavily (x10), then minimize expected damage
             double defendScore = defendSurvive * 10.0 - defendOutcome.ExpectedDamage * 0.45;
             double dodgeScore = ft.DodgeAvailable
                 ? (dodgeSurvive * 10.0 - dodgeExpDmg * 0.45)
                 : -99.0;
 
             bool guardLockDefend = !ft.DodgeAvailable || (defendSurvive >= 0.999 && defendOutcome.ExpectedDamage <= dodgeExpDmg + 0.35);
-            bool guardLockDodge = ft.DodgeAvailable && (defendSurvive <= 0.001 && dodgeSurvive > 0.01);
+            bool guardLockDodge = ft.DodgeAvailable && ((defendSurvive <= 0.001 && dodgeSurvive > 0.01) || (dodgeSuccess >= 0.999 && defendOutcome.ExpectedDamage > 0.5));
+            string markTag = ft.OpponentHasMosesZeroDiceMark ? " [破绽·怪骰归0]" : (minDodgeDie > 1 ? $" [精密闪避≥{minDodgeDie}]" : "");
 
             var recs = new List<ActionRecommendation>(2);
             for (int i = 0; i < frame.Actions.Count; i++)
@@ -190,7 +210,7 @@ namespace XingShu.Advisor.Engine
                         Score = dodgeScore,
                         GuardLocked = guardLockDodge || !ft.DodgeAvailable,
                         Reason = ft.DodgeAvailable
-                            ? $"闪避率 {dodgeSuccess * 100.0:0.#}% · 总存活 {dodgeSurvive * 100.0:0.#}% · 均伤 {dodgeExpDmg:0.1}"
+                            ? $"闪避率 {dodgeSuccess * 100.0:0.#}% · 总存活 {dodgeSurvive * 100.0:0.#}% · 均伤 {dodgeExpDmg:0.1}{markTag}"
                             : "本次攻击不可闪避",
                     });
                 }
@@ -204,7 +224,7 @@ namespace XingShu.Advisor.Engine
                         Label = "防御",
                         Score = defendScore,
                         GuardLocked = guardLockDefend,
-                        Reason = $"防御存活 {defendSurvive * 100.0:0.#}% · 均伤 {defendOutcome.ExpectedDamage:0.1} · 1伤率 {defendOutcome.MinDamageProbability * 100.0:0.#}%",
+                        Reason = $"防御存活 {defendSurvive * 100.0:0.#}% · 均伤 {defendOutcome.ExpectedDamage:0.1} · 1伤率 {defendOutcome.MinDamageProbability * 100.0:0.#}%{markTag}",
                     });
                 }
             }
@@ -235,8 +255,9 @@ namespace XingShu.Advisor.Engine
             return result;
         }
 
-        public static AdvisorResult ScoreChallengeDecision(DecisionFrame frame)
+        public static AdvisorResult ScoreChallengeDecision(DecisionFrame frame, TacticalPolicyOptions policy = null)
         {
+            policy = policy ?? TacticalPolicyOptions.Default;
             var result = new AdvisorResult
             {
                 Kind = DecisionKind.FightChallenge,
@@ -250,17 +271,18 @@ namespace XingShu.Advisor.Engine
             double hpRatio = self.MaxHp > 0 ? (double)self.Hp / self.MaxHp : 1.0;
             var d6 = DiscreteDist.Uniform(1, 6);
 
-            // Our attack vs opponent defense
+            // Exact Moses Buff 1250201 (弱点反击): opponent's ATK & DEF dice are FIXED at 0!
+            var oppDie = ft.OpponentHasMosesZeroDiceMark ? DiscreteDist.Fixed(0) : d6;
+
             var ourAtk = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.SelfAtkMin, Math.Max(ft.SelfAtkMin, ft.SelfAtkMax)), d6);
-            var oppDef = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.OpponentDefMin, Math.Max(ft.OpponentDefMin, ft.OpponentDefMax)), d6);
+            var oppDef = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.OpponentDefMin, Math.Max(ft.OpponentDefMin, ft.OpponentDefMax)), oppDie);
             CombatOutcome ourStrike = EvaluateAttackVsDefense(ourAtk, oppDef, Math.Max(1, ft.OpponentHp), ft.BonusDamage);
 
-            // Opponent counter-attack if opponent survives and can counter
             double selfKoRisk = 0.0;
             double counterExpDmg = 0.0;
             if (ft.OpponentCanCounter)
             {
-                var oppAtk = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.OpponentAtkMin, Math.Max(ft.OpponentAtkMin, ft.OpponentAtkMax)), d6);
+                var oppAtk = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.OpponentAtkMin, Math.Max(ft.OpponentAtkMin, ft.OpponentAtkMax)), oppDie);
                 var ourDef = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.SelfDefMin, Math.Max(ft.SelfDefMin, ft.SelfDefMax)), d6);
                 CombatOutcome counter = EvaluateAttackVsDefense(oppAtk, ourDef, Math.Max(1, self.Hp), 0);
                 double oppSurvive = Clamp01(1.0 - ourStrike.KoProbability);
@@ -268,14 +290,26 @@ namespace XingShu.Advisor.Engine
                 counterExpDmg = oppSurvive * counter.ExpectedDamage;
             }
 
-            // Hero-calibrated tactical EV: aggression scales offensive reward; safety/sweet-spot scales counter risk aversion
-            double safetyMult = hero.HealSafetyWeight * (hpRatio <= hero.HpSweetSpotRatio ? 1.18 : 0.96);
-            double attackEv = (ourStrike.KoProbability * 4.2 + (ourStrike.ExpectedDamage / Math.Max(1.0, ft.OpponentHp)) * 1.8) * hero.CombatAggression
-                - (selfKoRisk * 6.5 + (counterExpDmg / Math.Max(1.0, self.Hp)) * 1.6) * safetyMult;
-            double skipEv = 0.85;
+            // Playstyle preset calibration (CrazyHardcore mirrors 5,962-match finding: deaths=1.75 LOSS vs 0.20 WIN!)
+            double aggroPreset = policy.Preset == PlaystylePreset.AggressiveCarry ? 1.25 : 1.0;
+            double safetyPreset = policy.Preset == PlaystylePreset.CrazyHardcore ? 1.35
+                : (policy.Preset == PlaystylePreset.AggressiveCarry ? 0.85 : (policy.Preset == PlaystylePreset.TeamSupport ? 1.18 : 1.0));
 
-            bool guardAttack = ourStrike.KoProbability >= 0.999 || (!ft.OpponentCanCounter && ourStrike.ExpectedDamage >= 2.0);
-            bool guardSkip = selfKoRisk >= 0.55 && ourStrike.KoProbability < 0.25;
+            double safetyMult = hero.HealSafetyWeight * safetyPreset * (hpRatio <= hero.HpSweetSpotRatio ? 1.18 : 0.96);
+            double bossChipValue = (ft.OpponentHp >= 60 && ourStrike.ExpectedDamage >= 3.5 && selfKoRisk < 0.08)
+                ? (ourStrike.ExpectedDamage * 0.22)
+                : 0.0;
+            double teamInterceptBonus = (policy.TeamCoopPriority && self.TeamLowHpCount > 0 && selfKoRisk < 0.15) ? 0.45 : 0.0;
+
+            double attackEv = (ourStrike.KoProbability * 4.2 + (ourStrike.ExpectedDamage / Math.Max(1.0, ft.OpponentHp)) * 1.8 + bossChipValue)
+                * hero.CombatAggression * aggroPreset
+                + teamInterceptBonus
+                - (selfKoRisk * 6.8 + (counterExpDmg / Math.Max(1.0, self.Hp)) * 1.7) * safetyMult;
+            double skipEv = ft.CanSkipChallenge ? 0.85 : -99.0;
+
+            bool guardAttack = !ft.CanSkipChallenge || ourStrike.KoProbability >= 0.999 || (!ft.OpponentCanCounter && ourStrike.ExpectedDamage >= 2.0);
+            bool guardSkip = ft.CanSkipChallenge && selfKoRisk >= 0.50 && ourStrike.KoProbability < 0.25;
+            string markTag = ft.OpponentHasMosesZeroDiceMark ? " · [破绽:怪骰归0]" : "";
 
             var recs = new List<ActionRecommendation>(2);
             for (int i = 0; i < frame.Actions.Count; i++)
@@ -290,25 +324,28 @@ namespace XingShu.Advisor.Engine
                         ActionIndex = act.Index,
                         ActionType = "challenge",
                         ItemId = ft.OpponentHeroOrMonsterId,
-                        Label = "发起挑战",
+                        Label = "攻击!",
                         Score = attackEv,
                         GuardLocked = guardAttack,
-                        Reason = $"击飞率 {ourStrike.KoProbability * 100.0:0.#}% · 均伤 {ourStrike.ExpectedDamage:0.1} · 反击阵亡风险 {selfKoRisk * 100.0:0.#}%",
+                        Reason = $"击飞 {ourStrike.KoProbability * 100.0:0.#}% · 均伤 {ourStrike.ExpectedDamage:0.1} · 反击险 {selfKoRisk * 100.0:0.#}%{markTag}",
                     });
                 }
                 else
                 {
+                    bool canSkip = ft.CanSkipChallenge && act.Enabled;
                     recs.Add(new ActionRecommendation
                     {
                         ActionIndex = act.Index,
                         ActionType = "skip_challenge",
                         ItemId = 0,
-                        Label = "跳过战斗",
-                        Score = skipEv,
-                        GuardLocked = guardSkip,
-                        Reason = selfKoRisk >= 0.25
-                            ? $"反击风险偏高（{selfKoRisk * 100.0:0.#}%），建议避战保状态"
-                            : "击飞收益偏低，可继续走位蓄力",
+                        Label = "放过",
+                        Score = canSkip ? skipEv : -99.0,
+                        GuardLocked = guardSkip || !canSkip,
+                        Reason = !canSkip
+                            ? "当前格子强制迎战，无法放过"
+                            : (selfKoRisk >= 0.25
+                                ? $"反击阵亡风险 {selfKoRisk * 100.0:0.#}%，建议放过保血线"
+                                : $"对{ft.OpponentName}压血收益低(均伤{ourStrike.ExpectedDamage:0.1})，放过更稳"),
                     });
                 }
             }
@@ -319,12 +356,12 @@ namespace XingShu.Advisor.Engine
                 if (i == 0)
                 {
                     recs[i].Badge = recs[i].ActionType == "challenge"
-                        ? (ourStrike.KoProbability >= 0.95 ? "必杀开打" : "推荐开打")
-                        : (guardSkip ? "高危避战" : "建议跳过");
+                        ? (!ft.CanSkipChallenge ? "必须迎战" : (ourStrike.KoProbability >= 0.95 ? "必杀开打" : "推荐攻击"))
+                        : (guardSkip ? "高危放过" : "建议放过");
                 }
                 else
                 {
-                    recs[i].Badge = "备选";
+                    recs[i].Badge = !ft.CanSkipChallenge && recs[i].ActionType == "skip_challenge" ? "不可放过" : "备选";
                 }
             }
 
@@ -332,15 +369,16 @@ namespace XingShu.Advisor.Engine
             if (result.Top1 != null)
             {
                 result.Headline = result.Top1.ActionType == "challenge"
-                    ? $"推荐挑战（击飞 {ourStrike.KoProbability * 100.0:0.#}% · 均伤 {ourStrike.ExpectedDamage:0.1}）"
-                    : $"建议避战（反击倒地风险 {selfKoRisk * 100.0:0.#}%）";
+                    ? $"推荐攻击 {ft.OpponentName}（均伤 {ourStrike.ExpectedDamage:0.1} · 击飞 {ourStrike.KoProbability * 100.0:0.#}%）"
+                    : $"建议放过 {ft.OpponentName}（反击险 {selfKoRisk * 100.0:0.#}%）";
                 result.Summary = result.Top1.Reason;
             }
             return result;
         }
 
-        public static AdvisorResult ScoreBattleCards(DecisionFrame frame)
+        public static AdvisorResult ScoreBattleCards(DecisionFrame frame, TacticalPolicyOptions policy = null)
         {
+            policy = policy ?? TacticalPolicyOptions.Default;
             var result = new AdvisorResult
             {
                 Kind = DecisionKind.FightCard,
@@ -352,6 +390,7 @@ namespace XingShu.Advisor.Engine
             HeroSnapshot self = frame.Self ?? new HeroSnapshot();
             HeroTacticalProfile hero = HeroTacticalCatalog.GetHero(self.HeroId);
             var d6 = DiscreteDist.Uniform(1, 6);
+            var oppDie = ft.OpponentHasMosesZeroDiceMark ? DiscreteDist.Fixed(0) : d6;
 
             var recs = new List<ActionRecommendation>(frame.Actions.Count);
             LegalAction finishAction = null;
@@ -360,7 +399,7 @@ namespace XingShu.Advisor.Engine
             if (ft.IsPlayerAttacker)
             {
                 var baseAtk = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.SelfAtkMin, Math.Max(ft.SelfAtkMin, ft.SelfAtkMax)), d6);
-                var oppDef = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.OpponentDefMin, Math.Max(ft.OpponentDefMin, ft.OpponentDefMax)), d6);
+                var oppDef = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.OpponentDefMin, Math.Max(ft.OpponentDefMin, ft.OpponentDefMax)), oppDie);
                 CombatOutcome baseOut = EvaluateAttackVsDefense(baseAtk, oppDef, Math.Max(1, ft.OpponentHp), ft.BonusDamage);
 
                 for (int i = 0; i < frame.Actions.Count; i++)
@@ -422,9 +461,11 @@ namespace XingShu.Advisor.Engine
                 // Defender battle card selection
                 int effHp = Math.Max(1, self.Hp + Math.Max(0, ft.FlatDamageReduction) - Math.Max(0, ft.PendingPoisonDamage));
                 var atkBase = DiscreteDist.Uniform(ft.OpponentAtkMin, Math.Max(ft.OpponentAtkMin, ft.OpponentAtkMax));
-                var atkDie = (ft.RevealedAttackerDie >= 1 && ft.RevealedAttackerDie <= 6)
-                    ? DiscreteDist.Fixed(ft.RevealedAttackerDie)
-                    : d6;
+                var atkDie = ft.OpponentHasMosesZeroDiceMark
+                    ? DiscreteDist.Fixed(0)
+                    : ((ft.RevealedAttackerDie >= 1 && ft.RevealedAttackerDie <= 6)
+                        ? DiscreteDist.Fixed(ft.RevealedAttackerDie)
+                        : d6);
                 var atkTotal = DiscreteDist.Convolve(atkBase, atkDie);
                 var baseDef = DiscreteDist.Convolve(DiscreteDist.Uniform(ft.SelfDefMin, Math.Max(ft.SelfDefMin, ft.SelfDefMax)), d6);
                 CombatOutcome baseOut = EvaluateAttackVsDefense(atkTotal, baseDef, effHp, ft.BonusDamage);

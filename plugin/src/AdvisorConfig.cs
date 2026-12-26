@@ -1,4 +1,5 @@
 using System;
+using XingShu.Advisor.Protocol;
 using XingShuRuntime.Engine;
 
 namespace XingShu.Advisor
@@ -29,7 +30,39 @@ namespace XingShu.Advisor
         public float CopilotScale { get; set; } = DefaultScale;
         public bool CopilotLocked { get; set; } = false;
         public bool CopilotCollapsed { get; set; } = false;
-        public int CopilotActiveTab { get; set; } = 0; // 0=决策建议, 1=局势雷达, 2=快捷控制
+        public int CopilotActiveTab { get; set; } = 0; // 0=决策建议, 1=局势雷达, 2=玩法设置
+
+        // Gameplay strategy & safe user-initiated operation bridge preferences (v0.5.0)
+        public int PlaystylePreset { get; set; } = 0; // 0=稳健升星, 1=疯狂攻坚, 2=激进速推, 3=团队保排
+        public bool PrioritizeStarUp { get; set; } = true;
+        public bool SkipAlreadyMarkedTargets { get; set; } = true;
+        public bool TeamCoopPriority { get; set; } = true;
+        public bool ModalAutoCompact { get; set; } = true;
+        public int CopilotClickMode { get; set; } = 1; // 0=纯高亮聚焦, 1=点选同步预选/预览(手动确认), 2=含PVE手动点执行
+
+        public TacticalPolicyOptions ToPolicyOptions()
+        {
+            var preset = (PlaystylePreset >= 0 && PlaystylePreset <= 3)
+                ? (Protocol.PlaystylePreset)PlaystylePreset
+                : Protocol.PlaystylePreset.BalancedStarFirst;
+            return new TacticalPolicyOptions
+            {
+                Preset = preset,
+                PrioritizeStarUp = PrioritizeStarUp,
+                SkipAlreadyMarkedTargets = SkipAlreadyMarkedTargets,
+                TeamCoopPriority = TeamCoopPriority,
+            };
+        }
+
+        public static string GetClickModeShortName(int mode)
+        {
+            switch (mode)
+            {
+                case 0: return "纯高亮聚焦";
+                case 2: return "预选+PVE点执";
+                default: return "点选预选(推荐)";
+            }
+        }
 
         // Phase 2 ONNX local sidecar (optional; falls back cleanly to Phase 1 when offline)
         public bool EnableOnnxSidecar { get; set; } = false;
@@ -68,6 +101,15 @@ namespace XingShu.Advisor
             int tab = _store.GetInt("copilot_tab", 0);
             CopilotActiveTab = (tab >= 0 && tab <= 2) ? tab : 0;
 
+            int preset = _store.GetInt("playstyle_preset", 0);
+            PlaystylePreset = (preset >= 0 && preset <= 3) ? preset : 0;
+            PrioritizeStarUp = _store.GetBool("prioritize_star_up", true);
+            SkipAlreadyMarkedTargets = _store.GetBool("skip_already_marked", true);
+            TeamCoopPriority = _store.GetBool("team_coop_priority", true);
+            ModalAutoCompact = _store.GetBool("modal_auto_compact", true);
+            int clickMode = _store.GetInt("copilot_click_mode", 1);
+            CopilotClickMode = (clickMode >= 0 && clickMode <= 2) ? clickMode : 1;
+
             EnableOnnxSidecar = _store.GetBool("enable_onnx_sidecar", false);
             SidecarHost = _store.GetString("sidecar_host", "127.0.0.1");
             if (string.IsNullOrWhiteSpace(SidecarHost)) SidecarHost = "127.0.0.1";
@@ -82,6 +124,8 @@ namespace XingShu.Advisor
             CopilotPosY = Clamp01(CopilotPosY, DefaultPosY);
             CopilotScale = ClampRange(CopilotScale, MinScale, MaxScale, DefaultScale);
             if (CopilotActiveTab < 0 || CopilotActiveTab > 2) CopilotActiveTab = 0;
+            if (PlaystylePreset < 0 || PlaystylePreset > 3) PlaystylePreset = 0;
+            if (CopilotClickMode < 0 || CopilotClickMode > 2) CopilotClickMode = 1;
 
             if (_store != null)
             {
@@ -101,6 +145,13 @@ namespace XingShu.Advisor
                 _store.SetBool("copilot_locked", CopilotLocked);
                 _store.SetBool("copilot_collapsed", CopilotCollapsed);
                 _store.SetInt("copilot_tab", CopilotActiveTab);
+
+                _store.SetInt("playstyle_preset", PlaystylePreset);
+                _store.SetBool("prioritize_star_up", PrioritizeStarUp);
+                _store.SetBool("skip_already_marked", SkipAlreadyMarkedTargets);
+                _store.SetBool("team_coop_priority", TeamCoopPriority);
+                _store.SetBool("modal_auto_compact", ModalAutoCompact);
+                _store.SetInt("copilot_click_mode", CopilotClickMode);
 
                 _store.SetBool("enable_onnx_sidecar", EnableOnnxSidecar);
                 _store.SetString("sidecar_host", SidecarHost);
@@ -138,6 +189,12 @@ namespace XingShu.Advisor
             CopilotLocked = false;
             CopilotCollapsed = false;
             CopilotActiveTab = 0;
+            PlaystylePreset = 0;
+            PrioritizeStarUp = true;
+            SkipAlreadyMarkedTargets = true;
+            TeamCoopPriority = true;
+            ModalAutoCompact = true;
+            CopilotClickMode = 1;
             Save();
         }
 

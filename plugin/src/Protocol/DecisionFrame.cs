@@ -16,6 +16,36 @@ namespace XingShu.Advisor.Protocol
         MoveDice = 6,
         TargetSelect = 7,
         ForkRoute = 8,
+        FillingStation = 9,
+    }
+
+    public enum PlaystylePreset
+    {
+        BalancedStarFirst = 0, // 稳健升星(推荐): 钱够升星绝对优先 + 团队协同 + 平衡攻防
+        CrazyHardcore = 1,     // 疯狂攻坚: 9.6万场疯狂难度校准，严控反击暴毙与核心流派构筑
+        AggressiveCarry = 2,   // 激进速推: 强化主动输出与抢节奏，适度放宽爆发购牌阈值
+        TeamSupport = 3,       // 团队保排: 强保护残血队友、星币转账助升星与团队破绽覆盖
+    }
+
+    public sealed class TacticalPolicyOptions
+    {
+        public static readonly TacticalPolicyOptions Default = new TacticalPolicyOptions();
+
+        public PlaystylePreset Preset = PlaystylePreset.BalancedStarFirst;
+        public bool PrioritizeStarUp = true;
+        public bool SkipAlreadyMarkedTargets = true;
+        public bool TeamCoopPriority = true;
+
+        public static string GetPresetShortName(PlaystylePreset preset)
+        {
+            switch (preset)
+            {
+                case PlaystylePreset.CrazyHardcore: return "疯狂攻坚";
+                case PlaystylePreset.AggressiveCarry: return "激进速推";
+                case PlaystylePreset.TeamSupport: return "团队保排";
+                default: return "稳健升星";
+            }
+        }
     }
 
     public sealed class HeroSnapshot
@@ -28,6 +58,12 @@ namespace XingShu.Advisor.Protocol
         public int Def;
         public int Gold;
         public int Level;
+        public int NextStarGold; // Exact upgrade gold needed for next star (0 if already 3★ or unknown)
+        public bool IsPveMode = true;
+        public float TeamAvgLevel;
+        public int TeamLowHpCount;
+        public int TeamStarShortfallCount; // Teammates (<3★) short by <=12 gold who benefit from ATM transfer
+        public int MosesPassiveStacks;     // Buff 1251201 (精密技巧): +2 ATK & +1 min dodge die per stack
         public int ExtraMovePoint;
         public int SkillCd;
         public int RerollLeft;
@@ -45,6 +81,8 @@ namespace XingShu.Advisor.Protocol
         public bool IsMonsterOpponent;
         public bool OpponentCanCounter;
         public bool DodgeAvailable;
+        public bool CanSkipChallenge = true;
+        public bool OpponentHasMosesZeroDiceMark; // Buff 1250201: vs Moses, monster ATK & DEF dice are fixed at 0!
         public int OpponentHeroOrMonsterId;
         public string OpponentName = "";
         public int OpponentHp;
@@ -221,6 +259,8 @@ namespace XingShu.Advisor.Protocol
             sb.Append(",\"atk\":"); sb.Append(h.Atk);
             sb.Append(",\"def\":"); sb.Append(h.Def);
             sb.Append(",\"gold\":"); sb.Append(h.Gold);
+            sb.Append(",\"level\":"); sb.Append(h.Level);
+            sb.Append(",\"nextStarGold\":"); sb.Append(h.NextStarGold);
             sb.Append(",\"extraMove\":"); sb.Append(h.ExtraMovePoint);
             sb.Append(",\"skillCd\":"); sb.Append(h.SkillCd);
             sb.Append(",\"rerollLeft\":"); sb.Append(h.RerollLeft);

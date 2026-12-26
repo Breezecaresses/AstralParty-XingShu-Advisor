@@ -3,7 +3,7 @@
 面向《吉星派对》(Astral Party) 与 **XingShu Core Engine v2** 的开源、**严格只读**双阶段 AI 战术顾问框架。  
 架构灵感源自 `YuuLuo/spire-advisor` 的「Entity Transformer + Pointer Attention + 确定性 UXGuard + 本地推理侧车」，针对《吉星派对》的服务端权威特性与多人协作公平性重新设计。
 
-> **公平性红线声明**：本项目默认且严格定位于**只读策略推荐与概率计算**（原版控件 Top-K 徽章高亮 + 战术理由浮窗），**不包含**任何多人对局自动点击、自动打牌挂机或发包篡改逻辑。
+> **公平性红线声明**：本项目默认以**策略推荐、概率计算与手动点选预选（仍需玩家手动点击确认）**为核心，**绝不包含**任何无人值守挂机、后台自动打牌循环或发包篡改逻辑；可选的「手动点击执行」模式仅在玩家主动点击副驾驶微按钮且处于 PVE 房间时生效，PVP 房自动降级为纯预选。
 
 ---
 
@@ -22,24 +22,25 @@ AstralParty-XingShu-Advisor/
 │   │   │   ├── AdvisorTcpClient.cs # 非阻塞后台 Socket 客户端（127.0.0.1:47820，断线无缝回退 Phase 1）
 │   │   │   └── DecisionRecorder.cs # 可选脱敏本地帧记录器（默认关闭，零 UID/昵称/房间号）
 │   │   ├── Engine/
-│   │   │   ├── HeroTacticalCatalog.cs # 全 38 名角色专属战术系数矩阵与 50+ 效果牌精确语义定义
-│   │   │   ├── TargetSelectScorer.cs  # 技能/卡牌指定目标推荐（选怪/选队友框选 + 概率，含南希露远程免反击等专属策略）
-│   │   │   ├── ChipPriorCatalog.cs # 筹码三选一实测先验 + 角色系数 + 流派协同 + 刷新期望评估
+│   │   │   ├── HeroTacticalCatalog.cs # 全 38 名角色专属战术系数矩阵、9.6万场疯狂摩西精修数据与 50+ 效果牌语义
+│   │   │   ├── TargetSelectScorer.cs  # 技能/卡牌目标推荐（自动跳过已标记怪 + 团队残血威胁优先 + 选怪/选队友框选）
+│   │   │   ├── ChipPriorCatalog.cs # 筹码三选一实测先验 + 疯狂摩西充能/满胜率组合精修 + 刷新期望评估
 │   │   │   ├── ChipPriorCatalog.Generated.cs # 由 tools/sync_priors_from_api.py 自动生成
-│   │   │   ├── ShopScorer.cs       # 商店购牌性价比、角色经济系数、手牌槽位与精确牌义评分
-│   │   │   ├── CombatAdvisorMath.cs# 精确 1..6 骰子卷积（防/闪存活率、挑战击飞/反击风险、战斗牌边际收益）
-│   │   │   ├── MoveRouteScorer.cs  # 29 类官方地块识别 + 2 步下轮前瞻 + 掷骰后岔路/落点推荐与遥控评分
-│   │   │   ├── MatchWinRateEstimator.cs # 动态对局通关率 (PVE) / 胜率 (PVP) 逻辑回归评估与因子归因
-│   │   │   ├── BoardTurnAdvisor.cs # 主回合副驾驶（服务端权威可用性校验、手牌框选、主动技能、1–6 真实地块雷达、胜率）
-│   │   │   └── TacticalEngine.cs   # Phase 1 全角色规则引擎 + Phase 2 ONNX/UXGuard 融合调度
+│   │   │   ├── ShopScorer.cs       # 商店购牌评估（钱够优先保升星金 + 免费/残血缺防/帕露南特例 + 团队星币转账提示）
+│   │   │   ├── CombatAdvisorMath.cs# 精确 1..6 骰子卷积（含摩西1250201破绽怪骰归0与1251201闪避下限+1、防闪/挑战/战斗牌）
+│   │   │   ├── MoveRouteScorer.cs  # 29 类地块 + 钱够升星保障点最高优 + 保障点停留窗(FillingStation) + 岔路3D与2步前瞻
+│   │   │   ├── MatchWinRateEstimator.cs # 动态对局通关率 (PVE 含团队升星曲线) / 胜率 (PVP) 逻辑回归评估
+│   │   │   ├── BoardTurnAdvisor.cs # 主回合副驾驶（服务端权威可用性校验、跳过全标技能、手牌框选、星级雷达）
+│   │   │   └── TacticalEngine.cs   # Phase 1 策略预设调度 + Phase 2 ONNX/UXGuard 融合
 │   │   ├── Scanners/
-│   │   │   ├── GameStateReader.cs  # 安全只读扫描器（手牌 Guid 精确匹配、选怪/选队友目标窗口、真实地块类型）
+│   │   │   ├── GameStateReader.cs  # 扫描器（FightWindow 挑战阶段直读、Buff印记检测、精确升星金币、手牌Guid匹配）
+│   │   │   ├── CopilotActionBridge.cs # 副驾驶安全操作接入（仅手动点击触发：预选目标/商店/筹码/骰点/点亮3D岔路箭头）
 │   │   │   └── AdvisorRuntimeLoop.cs # ~6.5 Hz 主线程零阻塞循环
 │   │   └── UI/
 │   │       ├── AdvisorComicChrome.cs     # 星枢 PR #13 漫画贴纸与战术锁敌框选渲染原语
-│   │       ├── AdvisorCopilotPanel.cs    # 局内「星枢副驾驶」操作界面（角色标识条/概率条/29类彩色落点雷达/智能避让）
-│   │       ├── NativeHighlightOverlay.cs # 直挂手牌 com_Card 的旋转框选+概率贴纸 + 目标窗口框选高亮（touchable=false）
-│   │       └── AdvisorSettingsBuilder.cs # 基于 XingShuCenterPluginHost 的双皮肤设置页（毛玻璃/原版 UI 原生适配）
+│   │       ├── AdvisorCopilotPanel.cs    # 局内「星枢副驾驶」（宽弹窗贴顶防遮挡、玩法设置页、操作接入微按钮、胜率胶囊）
+│   │       ├── NativeHighlightOverlay.cs # 直挂卡牌 com_Card 零漂移框选 + 已标记徽章 + 3D 落点信标（touchable=false）
+│   │       └── AdvisorSettingsBuilder.cs # 基于 XingShuCenterPluginHost 的双皮肤设置页（含玩法流派与操作接入配置）
 │   └── tests/AdvisorEngineTests.cs # 纯 C# 单元测试套件
 ├── ml/                             # Phase 2: 离线模仿学习 + Entity-Attention Pointer ONNX + 本地侧车
 │   ├── requirements.txt            # numpy / scipy / onnxruntime / protobuf（无需 PyTorch 即可训练与导出）
