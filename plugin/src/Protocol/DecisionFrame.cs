@@ -160,6 +160,7 @@ namespace XingShu.Advisor.Protocol
         public string Headline = "";
         public string Summary = "";
         public string FrameSignature = "";
+        public double WinProbability = -1.0; // Optional v2 Value Head win-rate estimate (-1 = absent)
         public List<ActionRecommendation> Ranked = new List<ActionRecommendation>(8);
 
         public ActionRecommendation Top1 => Ranked.Count > 0 ? Ranked[0] : null;
@@ -261,6 +262,11 @@ namespace XingShu.Advisor.Protocol
             sb.Append(",\"gold\":"); sb.Append(h.Gold);
             sb.Append(",\"level\":"); sb.Append(h.Level);
             sb.Append(",\"nextStarGold\":"); sb.Append(h.NextStarGold);
+            sb.Append(",\"isPveMode\":"); sb.Append(h.IsPveMode ? "true" : "false");
+            sb.Append(",\"teamAvgLevel\":"); sb.Append(h.TeamAvgLevel.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.Append(",\"teamLowHpCount\":"); sb.Append(h.TeamLowHpCount);
+            sb.Append(",\"teamStarShortfallCount\":"); sb.Append(h.TeamStarShortfallCount);
+            sb.Append(",\"mosesPassiveStacks\":"); sb.Append(h.MosesPassiveStacks);
             sb.Append(",\"extraMove\":"); sb.Append(h.ExtraMovePoint);
             sb.Append(",\"skillCd\":"); sb.Append(h.SkillCd);
             sb.Append(",\"rerollLeft\":"); sb.Append(h.RerollLeft);
@@ -277,6 +283,8 @@ namespace XingShu.Advisor.Protocol
             sb.Append(",\"isMonster\":"); sb.Append(ft.IsMonsterOpponent ? "true" : "false");
             sb.Append(",\"canCounter\":"); sb.Append(ft.OpponentCanCounter ? "true" : "false");
             sb.Append(",\"dodgeAvail\":"); sb.Append(ft.DodgeAvailable ? "true" : "false");
+            sb.Append(",\"canSkip\":"); sb.Append(ft.CanSkipChallenge ? "true" : "false");
+            sb.Append(",\"mosesZeroMark\":"); sb.Append(ft.OpponentHasMosesZeroDiceMark ? "true" : "false");
             sb.Append(",\"oppId\":"); sb.Append(ft.OpponentHeroOrMonsterId);
             sb.Append(",\"oppHp\":"); sb.Append(ft.OpponentHp);
             sb.Append(",\"oppMaxHp\":"); sb.Append(ft.OpponentMaxHp);
@@ -309,6 +317,7 @@ namespace XingShu.Advisor.Protocol
             sb.Append(",\"a3\":"); sb.Append(a.AuxInt3);
             sb.Append(",\"f1\":"); sb.Append(a.AuxFloat1.ToString("0.###", CultureInfo.InvariantCulture));
             sb.Append(",\"f2\":"); sb.Append(a.AuxFloat2.ToString("0.###", CultureInfo.InvariantCulture));
+            sb.Append(",\"f3\":"); sb.Append(a.AuxFloat3.ToString("0.###", CultureInfo.InvariantCulture));
             sb.Append(",\"enabled\":"); sb.Append(a.Enabled ? "true" : "false");
             sb.Append('}');
         }
@@ -378,6 +387,7 @@ namespace XingShu.Advisor.Protocol
                     LatencyMs = GetDouble(root, "latencyMs", 0.0),
                     Headline = GetString(root, "headline", ""),
                     Summary = GetString(root, "summary", ""),
+                    WinProbability = root.ContainsKey("winProb") ? Clamp01(GetDouble(root, "winProb", -1.0)) : -1.0,
                 };
 
                 if (root.TryGetValue("ranked", out object rankedObj) && rankedObj is List<object> list)

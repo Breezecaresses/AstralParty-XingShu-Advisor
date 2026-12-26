@@ -1,0 +1,3324 @@
+{
+  "schemaVersion": 2,
+  "mapId": 82016,
+  "sceneKey": "Map_023",
+  "sceneMid": 23,
+  "bornBySlot": [
+    0,
+    23,
+    18,
+    5
+  ],
+  "initDirBySlot": [
+    34,
+    24,
+    17,
+    6
+  ],
+  "landTypeNames": {
+    "1": "Born",
+    "2": "FillingStation",
+    "8": "Event",
+    "12": "MoveAgain",
+    "14": "DrawCard",
+    "15": "RollGold",
+    "17": "BloodLoss",
+    "19": "Monster",
+    "20": "Heal",
+    "21": "MonsterPursuit",
+    "22": "Pveshop",
+    "24": "Relic"
+  },
+  "boardNodes": [
+    {
+      "id": 0,
+      "type": 1,
+      "bornSerial": 0,
+      "initDir": 34,
+      "neighbors": [
+        1,
+        34
+      ]
+    },
+    {
+      "id": 1,
+      "type": 19,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": 2,
+      "type": 20,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": 3,
+      "type": 21,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": 4,
+      "type": 14,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        3,
+        5
+      ]
+    },
+    {
+      "id": 5,
+      "type": 1,
+      "bornSerial": 3,
+      "initDir": 6,
+      "neighbors": [
+        4,
+        6
+      ]
+    },
+    {
+      "id": 6,
+      "type": 8,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        5,
+        7
+      ]
+    },
+    {
+      "id": 7,
+      "type": 15,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": 8,
+      "type": 22,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        7,
+        9,
+        38
+      ]
+    },
+    {
+      "id": 9,
+      "type": 17,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        8,
+        10
+      ]
+    },
+    {
+      "id": 10,
+      "type": 20,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        9,
+        11
+      ]
+    },
+    {
+      "id": 11,
+      "type": 2,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        10,
+        13
+      ]
+    },
+    {
+      "id": 13,
+      "type": 21,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        11,
+        14
+      ]
+    },
+    {
+      "id": 14,
+      "type": 8,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        13,
+        15
+      ]
+    },
+    {
+      "id": 15,
+      "type": 15,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        14,
+        16,
+        42
+      ]
+    },
+    {
+      "id": 16,
+      "type": 12,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        15,
+        17
+      ]
+    },
+    {
+      "id": 17,
+      "type": 19,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        16,
+        18
+      ]
+    },
+    {
+      "id": 18,
+      "type": 1,
+      "bornSerial": 2,
+      "initDir": 17,
+      "neighbors": [
+        17,
+        19
+      ]
+    },
+    {
+      "id": 19,
+      "type": 14,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        18,
+        20
+      ]
+    },
+    {
+      "id": 20,
+      "type": 21,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        19,
+        21
+      ]
+    },
+    {
+      "id": 21,
+      "type": 15,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        20,
+        22
+      ]
+    },
+    {
+      "id": 22,
+      "type": 20,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        21,
+        23
+      ]
+    },
+    {
+      "id": 23,
+      "type": 1,
+      "bornSerial": 1,
+      "initDir": 24,
+      "neighbors": [
+        22,
+        24
+      ]
+    },
+    {
+      "id": 24,
+      "type": 8,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        23,
+        25
+      ]
+    },
+    {
+      "id": 25,
+      "type": 24,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        24,
+        26
+      ]
+    },
+    {
+      "id": 26,
+      "type": 17,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        25,
+        27
+      ]
+    },
+    {
+      "id": 27,
+      "type": 22,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        26,
+        28,
+        39
+      ]
+    },
+    {
+      "id": 28,
+      "type": 20,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        27,
+        29
+      ]
+    },
+    {
+      "id": 29,
+      "type": 2,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        28,
+        30
+      ]
+    },
+    {
+      "id": 30,
+      "type": 21,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        29,
+        31
+      ]
+    },
+    {
+      "id": 31,
+      "type": 15,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        30,
+        32,
+        35
+      ]
+    },
+    {
+      "id": 32,
+      "type": 8,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        31,
+        33
+      ]
+    },
+    {
+      "id": 33,
+      "type": 24,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        32,
+        34
+      ]
+    },
+    {
+      "id": 34,
+      "type": 12,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        33,
+        0
+      ]
+    },
+    {
+      "id": 35,
+      "type": 17,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        31,
+        36
+      ]
+    },
+    {
+      "id": 36,
+      "type": 14,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        35,
+        37
+      ]
+    },
+    {
+      "id": 37,
+      "type": 19,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        36,
+        38
+      ]
+    },
+    {
+      "id": 38,
+      "type": 12,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        37,
+        8
+      ]
+    },
+    {
+      "id": 39,
+      "type": 12,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        27,
+        40
+      ]
+    },
+    {
+      "id": 40,
+      "type": 19,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        39,
+        41
+      ]
+    },
+    {
+      "id": 41,
+      "type": 14,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        40,
+        42
+      ]
+    },
+    {
+      "id": 42,
+      "type": 17,
+      "bornSerial": 0,
+      "initDir": 0,
+      "neighbors": [
+        41,
+        15
+      ]
+    }
+  ],
+  "difficulties": [
+    {
+      "index": 0,
+      "progressLimit": 18,
+      "upgradePlan": 5,
+      "startCombatCards": 3,
+      "startEffectCards": 3,
+      "round3Gold": 6,
+      "bossRevealHpBonus": 220,
+      "monsterTileWeights": {
+        "1001": 40000,
+        "1023": 60000
+      }
+    },
+    {
+      "index": 1,
+      "progressLimit": 18,
+      "upgradePlan": 4,
+      "startCombatCards": 3,
+      "startEffectCards": 3,
+      "round3Gold": 6,
+      "bossRevealHpBonus": 220,
+      "monsterTileWeights": {
+        "1001": 40000,
+        "1023": 60000
+      }
+    },
+    {
+      "index": 2,
+      "progressLimit": 17,
+      "upgradePlan": 4,
+      "startCombatCards": 2,
+      "startEffectCards": 2,
+      "round3Gold": 5,
+      "bossRevealHpBonus": 256,
+      "monsterTileWeights": {
+        "1001": 30000,
+        "1023": 60000,
+        "1024": 10000
+      }
+    },
+    {
+      "index": 3,
+      "progressLimit": 17,
+      "upgradePlan": 4,
+      "startCombatCards": 2,
+      "startEffectCards": 2,
+      "round3Gold": 5,
+      "bossRevealHpBonus": 256,
+      "monsterTileWeights": {
+        "1001": 30000,
+        "1023": 55000,
+        "1024": 15000
+      }
+    }
+  ],
+  "upgradePlans": {
+    "4": [
+      {
+        "star": 1,
+        "gold": 15,
+        "relicWeights": [
+          60000,
+          37000,
+          3000
+        ]
+      },
+      {
+        "star": 2,
+        "gold": 20,
+        "relicWeights": [
+          40000,
+          45000,
+          15000
+        ]
+      },
+      {
+        "star": 3,
+        "gold": 25,
+        "relicWeights": [
+          25000,
+          50000,
+          25000
+        ]
+      }
+    ],
+    "5": [
+      {
+        "star": 1,
+        "gold": 15,
+        "relicWeights": [
+          60000,
+          30000,
+          10000
+        ]
+      },
+      {
+        "star": 2,
+        "gold": 20,
+        "relicWeights": [
+          40000,
+          40000,
+          20000
+        ]
+      },
+      {
+        "star": 3,
+        "gold": 25,
+        "relicWeights": [
+          20000,
+          50000,
+          30000
+        ]
+      }
+    ]
+  },
+  "fixedWaves": [
+    {
+      "eventId": 32121,
+      "triggerProgress": 1,
+      "buffAllMonsters": [
+        0,
+        0
+      ],
+      "spawns": [
+        {
+          "monsterId": 1067,
+          "landId": 29,
+          "frontId": 30
+        },
+        {
+          "monsterId": 1068,
+          "landId": 26,
+          "frontId": 25
+        },
+        {
+          "monsterId": 1023,
+          "landId": 32,
+          "frontId": 33
+        },
+        {
+          "monsterId": 1023,
+          "landId": 8,
+          "frontId": 38
+        },
+        {
+          "monsterId": 1023,
+          "landId": 15,
+          "frontId": 16
+        }
+      ]
+    },
+    {
+      "eventId": 32122,
+      "triggerProgress": 4,
+      "buffAllMonsters": [
+        1,
+        1
+      ],
+      "spawns": [
+        {
+          "monsterId": 1070,
+          "landId": 17,
+          "frontId": 18
+        },
+        {
+          "monsterId": 1069,
+          "landId": 39,
+          "frontId": 27
+        },
+        {
+          "monsterId": 1069,
+          "landId": 37,
+          "frontId": 36
+        },
+        {
+          "monsterId": 1069,
+          "landId": 1,
+          "frontId": 2
+        }
+      ]
+    },
+    {
+      "eventId": 32123,
+      "triggerProgress": 7,
+      "buffAllMonsters": [
+        0,
+        0
+      ],
+      "spawns": [
+        {
+          "monsterId": 1068,
+          "landId": 9,
+          "frontId": 10
+        },
+        {
+          "monsterId": 1076,
+          "landId": 14,
+          "frontId": 13
+        },
+        {
+          "monsterId": 1070,
+          "landId": 25,
+          "frontId": 26
+        },
+        {
+          "monsterId": 1022,
+          "landId": 33,
+          "frontId": 32
+        }
+      ]
+    },
+    {
+      "eventId": 32124,
+      "triggerProgress": 10,
+      "buffAllMonsters": [
+        1,
+        1
+      ],
+      "spawns": [
+        {
+          "monsterId": 1068,
+          "landId": 29,
+          "frontId": 28
+        },
+        {
+          "monsterId": 1076,
+          "landId": 7,
+          "frontId": 8
+        },
+        {
+          "monsterId": 1076,
+          "landId": 16,
+          "frontId": 17
+        }
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": 321100,
+      "triggerProgress": 1,
+      "targetCount": 3,
+      "targetMonsterIds": [
+        1023
+      ],
+      "rewardChipTier": 1,
+      "rewardProgressDelta": 0
+    },
+    {
+      "id": 321110,
+      "triggerProgress": 1,
+      "targetCount": 2,
+      "targetMonsterIds": [
+        1069
+      ],
+      "rewardChipTier": 2,
+      "rewardProgressDelta": 0
+    },
+    {
+      "id": 321120,
+      "triggerProgress": 1,
+      "targetCount": 2,
+      "targetMonsterIds": [
+        1070
+      ],
+      "rewardChipTier": 2,
+      "rewardProgressDelta": 0
+    },
+    {
+      "id": 321130,
+      "triggerProgress": 1,
+      "targetCount": 3,
+      "targetMonsterIds": [
+        1068
+      ],
+      "rewardChipTier": 3,
+      "rewardProgressDelta": -1
+    }
+  ],
+  "clueRelics": [
+    50097,
+    50098,
+    50099,
+    50100,
+    50101
+  ],
+  "monsters": {
+    "1001": {
+      "id": 1001,
+      "name": "小偷",
+      "monsterType": 1,
+      "gold": 5,
+      "canCounter": false,
+      "actionWeight": 99,
+      "byDifficulty": [
+        {
+          "hp": 6,
+          "atk": 2,
+          "def": 0,
+          "passives": [
+            100111,
+            100112
+          ]
+        },
+        {
+          "hp": 6,
+          "atk": 2,
+          "def": 0,
+          "passives": [
+            100111,
+            100112
+          ]
+        },
+        {
+          "hp": 6,
+          "atk": 2,
+          "def": 0,
+          "passives": [
+            100111,
+            100112
+          ]
+        },
+        {
+          "hp": 6,
+          "atk": 2,
+          "def": 0,
+          "passives": [
+            100111,
+            100112
+          ]
+        }
+      ]
+    },
+    "1022": {
+      "id": 1022,
+      "name": "果冻巫师",
+      "monsterType": 3,
+      "gold": 8,
+      "canCounter": false,
+      "actionWeight": 20,
+      "byDifficulty": [
+        {
+          "hp": 15,
+          "atk": 2,
+          "def": 1,
+          "passives": []
+        },
+        {
+          "hp": 16,
+          "atk": 3,
+          "def": 1,
+          "passives": []
+        },
+        {
+          "hp": 17,
+          "atk": 3,
+          "def": 1,
+          "passives": []
+        },
+        {
+          "hp": 21,
+          "atk": 3,
+          "def": 1,
+          "passives": []
+        }
+      ]
+    },
+    "1023": {
+      "id": 1023,
+      "name": "魔法茶壶",
+      "monsterType": 1,
+      "gold": 6,
+      "canCounter": false,
+      "actionWeight": 50,
+      "byDifficulty": [
+        {
+          "hp": 10,
+          "atk": 3,
+          "def": 1,
+          "passives": [
+            102311
+          ]
+        },
+        {
+          "hp": 11,
+          "atk": 3,
+          "def": 1,
+          "passives": [
+            102311
+          ]
+        },
+        {
+          "hp": 11,
+          "atk": 4,
+          "def": 1,
+          "passives": [
+            102311
+          ]
+        },
+        {
+          "hp": 12,
+          "atk": 4,
+          "def": 1,
+          "passives": [
+            102311
+          ]
+        }
+      ]
+    },
+    "1024": {
+      "id": 1024,
+      "name": "变异茶壶",
+      "monsterType": 1,
+      "gold": 8,
+      "canCounter": false,
+      "actionWeight": 99,
+      "byDifficulty": [
+        {
+          "hp": 7,
+          "atk": 4,
+          "def": 2,
+          "passives": [
+            102411
+          ]
+        },
+        {
+          "hp": 7,
+          "atk": 5,
+          "def": 2,
+          "passives": [
+            102411
+          ]
+        },
+        {
+          "hp": 7,
+          "atk": 6,
+          "def": 3,
+          "passives": [
+            102411
+          ]
+        },
+        {
+          "hp": 8,
+          "atk": 6,
+          "def": 3,
+          "passives": [
+            102411
+          ]
+        }
+      ]
+    },
+    "1067": {
+      "id": 1067,
+      "name": "典狱长",
+      "monsterType": 2,
+      "gold": 6,
+      "canCounter": true,
+      "actionWeight": 60,
+      "byDifficulty": [
+        {
+          "hp": 9,
+          "atk": 1,
+          "def": 1,
+          "passives": [
+            106711,
+            106712,
+            106713
+          ]
+        },
+        {
+          "hp": 10,
+          "atk": 1,
+          "def": 1,
+          "passives": [
+            106711,
+            106712,
+            106713
+          ]
+        },
+        {
+          "hp": 11,
+          "atk": 2,
+          "def": 1,
+          "passives": [
+            106711,
+            106712,
+            106714
+          ]
+        },
+        {
+          "hp": 12,
+          "atk": 3,
+          "def": 2,
+          "passives": [
+            106711,
+            106712,
+            106714
+          ]
+        }
+      ]
+    },
+    "1068": {
+      "id": 1068,
+      "name": "看守",
+      "monsterType": 3,
+      "gold": 12,
+      "canCounter": true,
+      "actionWeight": 30,
+      "byDifficulty": [
+        {
+          "hp": 17,
+          "atk": 4,
+          "def": 1,
+          "passives": [
+            106811,
+            106812
+          ]
+        },
+        {
+          "hp": 20,
+          "atk": 4,
+          "def": 1,
+          "passives": [
+            106811,
+            106812
+          ]
+        },
+        {
+          "hp": 20,
+          "atk": 5,
+          "def": 2,
+          "passives": [
+            106811,
+            106812
+          ]
+        },
+        {
+          "hp": 23,
+          "atk": 5,
+          "def": 2,
+          "passives": [
+            106811,
+            106812
+          ]
+        }
+      ]
+    },
+    "1069": {
+      "id": 1069,
+      "name": "罪恶茶壶",
+      "monsterType": 3,
+      "gold": 9,
+      "canCounter": true,
+      "actionWeight": 40,
+      "byDifficulty": [
+        {
+          "hp": 14,
+          "atk": 2,
+          "def": 2,
+          "passives": [
+            106911,
+            106912
+          ]
+        },
+        {
+          "hp": 14,
+          "atk": 3,
+          "def": 2,
+          "passives": [
+            106911,
+            106912
+          ]
+        },
+        {
+          "hp": 16,
+          "atk": 3,
+          "def": 1,
+          "passives": [
+            106911,
+            106912
+          ]
+        },
+        {
+          "hp": 18,
+          "atk": 3,
+          "def": 1,
+          "passives": [
+            106911,
+            106912
+          ]
+        }
+      ]
+    },
+    "1070": {
+      "id": 1070,
+      "name": "大盗",
+      "monsterType": 3,
+      "gold": 6,
+      "canCounter": true,
+      "actionWeight": 10,
+      "byDifficulty": [
+        {
+          "hp": 13,
+          "atk": 4,
+          "def": 1,
+          "passives": [
+            107011
+          ]
+        },
+        {
+          "hp": 14,
+          "atk": 5,
+          "def": 1,
+          "passives": [
+            107011
+          ]
+        },
+        {
+          "hp": 16,
+          "atk": 5,
+          "def": 1,
+          "passives": [
+            107011
+          ]
+        },
+        {
+          "hp": 16,
+          "atk": 5,
+          "def": 1,
+          "passives": [
+            107011
+          ]
+        }
+      ]
+    },
+    "1076": {
+      "id": 1076,
+      "name": "潮流巫师",
+      "monsterType": 3,
+      "gold": 10,
+      "canCounter": true,
+      "actionWeight": 20,
+      "byDifficulty": [
+        {
+          "hp": 24,
+          "atk": 3,
+          "def": 2,
+          "passives": []
+        },
+        {
+          "hp": 26,
+          "atk": 4,
+          "def": 2,
+          "passives": []
+        },
+        {
+          "hp": 28,
+          "atk": 5,
+          "def": 2,
+          "passives": []
+        },
+        {
+          "hp": 32,
+          "atk": 5,
+          "def": 3,
+          "passives": []
+        }
+      ]
+    }
+  },
+  "battleCardPool": [
+    10001,
+    10002,
+    10003,
+    10004,
+    10005,
+    10006,
+    10007,
+    10008,
+    10009,
+    10010,
+    10014
+  ],
+  "effectCardPool": [
+    20002,
+    20005,
+    20006,
+    20008,
+    20010,
+    20011,
+    20014,
+    21001,
+    21002,
+    21003,
+    21004,
+    21005,
+    21006,
+    21007,
+    21008,
+    21012,
+    21013,
+    21032,
+    21033,
+    21034
+  ],
+  "cards": {
+    "10001": {
+      "id": 10001,
+      "name": "攻击(中)",
+      "cardType": 1,
+      "effectType": 1,
+      "cost": 1,
+      "params": [
+        1,
+        3
+      ],
+      "role": 1,
+      "baseValue": 0.68
+    },
+    "10002": {
+      "id": 10002,
+      "name": "防御(中)",
+      "cardType": 2,
+      "effectType": 2,
+      "cost": 1,
+      "params": [
+        1,
+        3
+      ],
+      "role": 2,
+      "baseValue": 0.65
+    },
+    "10003": {
+      "id": 10003,
+      "name": "攻击(大)",
+      "cardType": 1,
+      "effectType": 1,
+      "cost": 2,
+      "params": [
+        2,
+        6
+      ],
+      "role": 1,
+      "baseValue": 0.8
+    },
+    "10004": {
+      "id": 10004,
+      "name": "防御(大)",
+      "cardType": 2,
+      "effectType": 2,
+      "cost": 2,
+      "params": [
+        2,
+        6
+      ],
+      "role": 2,
+      "baseValue": 0.78
+    },
+    "10005": {
+      "id": 10005,
+      "name": "攻击(特大)",
+      "cardType": 1,
+      "effectType": 1,
+      "cost": 3,
+      "params": [
+        3,
+        10
+      ],
+      "role": 1,
+      "baseValue": 0.8
+    },
+    "10006": {
+      "id": 10006,
+      "name": "防御(特大)",
+      "cardType": 2,
+      "effectType": 2,
+      "cost": 3,
+      "params": [
+        3,
+        10
+      ],
+      "role": 2,
+      "baseValue": 0.65
+    },
+    "10007": {
+      "id": 10007,
+      "name": "名刀：嘎呜切",
+      "cardType": 1,
+      "effectType": 1,
+      "cost": 4,
+      "params": [
+        4,
+        20
+      ],
+      "role": 1,
+      "baseValue": 0.68
+    },
+    "10008": {
+      "id": 10008,
+      "name": "暗影突袭",
+      "cardType": 1,
+      "effectType": 1,
+      "cost": 2,
+      "params": [
+        3,
+        3,
+        1
+      ],
+      "role": 1,
+      "baseValue": 0.8
+    },
+    "10009": {
+      "id": 10009,
+      "name": "蓄力",
+      "cardType": 1,
+      "effectType": 1,
+      "cost": 5,
+      "params": [
+        5,
+        5,
+        10010
+      ],
+      "role": 1,
+      "baseValue": 0.68
+    },
+    "10010": {
+      "id": 10010,
+      "name": "全力攻击",
+      "cardType": 1,
+      "effectType": 1,
+      "cost": 3,
+      "params": [
+        6,
+        6,
+        50
+      ],
+      "role": 1,
+      "baseValue": 0.68
+    },
+    "10014": {
+      "id": 10014,
+      "name": "闪避反击",
+      "cardType": 2,
+      "effectType": 9,
+      "cost": 3,
+      "params": [
+        0,
+        0,
+        2,
+        1
+      ],
+      "role": 2,
+      "baseValue": 0.65
+    },
+    "20002": {
+      "id": 20002,
+      "name": "巧克力蛋糕",
+      "cardType": 3,
+      "effectType": 4,
+      "cost": 0,
+      "params": [
+        2
+      ],
+      "role": 4,
+      "baseValue": 0.7
+    },
+    "20005": {
+      "id": 20005,
+      "name": "遥控骰子",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        6
+      ],
+      "role": 5,
+      "baseValue": 0.88
+    },
+    "20006": {
+      "id": 20006,
+      "name": "以毒攻毒",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        -2,
+        3
+      ],
+      "role": 4,
+      "baseValue": 0.7
+    },
+    "20008": {
+      "id": 20008,
+      "name": "狂暴",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        10,
+        1,
+        3,
+        1
+      ],
+      "role": 3,
+      "baseValue": 0.76
+    },
+    "20010": {
+      "id": 20010,
+      "name": "路障",
+      "cardType": 3,
+      "effectType": 6,
+      "cost": 0,
+      "params": [
+        10,
+        1,
+        2100
+      ],
+      "role": 5,
+      "baseValue": 0.58
+    },
+    "20011": {
+      "id": 20011,
+      "name": "方向抉择",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [],
+      "role": 5,
+      "baseValue": 0.58
+    },
+    "20014": {
+      "id": 20014,
+      "name": "汉堡",
+      "cardType": 3,
+      "effectType": 4,
+      "cost": 0,
+      "params": [
+        4
+      ],
+      "role": 4,
+      "baseValue": 0.7
+    },
+    "21001": {
+      "id": 21001,
+      "name": "轨道炮",
+      "cardType": 3,
+      "effectType": 3,
+      "cost": 0,
+      "params": [
+        5,
+        1,
+        -6
+      ],
+      "role": 3,
+      "baseValue": 0.86
+    },
+    "21002": {
+      "id": 21002,
+      "name": "你有我有",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        1,
+        1
+      ],
+      "role": 6,
+      "baseValue": 0.72
+    },
+    "21003": {
+      "id": 21003,
+      "name": "加急加快",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [],
+      "role": 5,
+      "baseValue": 0.58
+    },
+    "21004": {
+      "id": 21004,
+      "name": "王之力",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        -4,
+        5
+      ],
+      "role": 3,
+      "baseValue": 0.76
+    },
+    "21005": {
+      "id": 21005,
+      "name": "岿然不动",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        6
+      ],
+      "role": 5,
+      "baseValue": 0.58
+    },
+    "21006": {
+      "id": 21006,
+      "name": "奢华大餐",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        3,
+        3
+      ],
+      "role": 4,
+      "baseValue": 0.7
+    },
+    "21007": {
+      "id": 21007,
+      "name": "定向爆破",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        6,
+        2,
+        -4
+      ],
+      "role": 3,
+      "baseValue": 0.86
+    },
+    "21008": {
+      "id": 21008,
+      "name": "支援",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [],
+      "role": 5,
+      "baseValue": 0.88
+    },
+    "21012": {
+      "id": 21012,
+      "name": "对怪激光",
+      "cardType": 3,
+      "effectType": 3,
+      "cost": 0,
+      "params": [
+        6,
+        1,
+        -3
+      ],
+      "role": 3,
+      "baseValue": 0.76
+    },
+    "21013": {
+      "id": 21013,
+      "name": "对怪板砖",
+      "cardType": 3,
+      "effectType": 3,
+      "cost": 0,
+      "params": [
+        3,
+        1,
+        -5
+      ],
+      "role": 3,
+      "baseValue": 0.76
+    },
+    "21025": {
+      "id": 21025,
+      "name": "罪证嫌疑",
+      "cardType": 8,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        21025,
+        1,
+        1,
+        1
+      ],
+      "role": 6,
+      "baseValue": 0.72
+    },
+    "21032": {
+      "id": 21032,
+      "name": "鼓舞",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        1,
+        3,
+        2
+      ],
+      "role": 5,
+      "baseValue": 0.58
+    },
+    "21033": {
+      "id": 21033,
+      "name": "甜甜圈",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        10,
+        3,
+        500,
+        5
+      ],
+      "role": 4,
+      "baseValue": 0.7
+    },
+    "21034": {
+      "id": 21034,
+      "name": "突击挑战",
+      "cardType": 3,
+      "effectType": 7,
+      "cost": 0,
+      "params": [
+        6
+      ],
+      "role": 5,
+      "baseValue": 0.58
+    }
+  },
+  "relicPool": [
+    50001,
+    50002,
+    50003,
+    50004,
+    50005,
+    50006,
+    50007,
+    50008,
+    50009,
+    50010,
+    50011,
+    50013,
+    50015,
+    50016,
+    50017,
+    50018,
+    50019,
+    50020,
+    50021,
+    50022,
+    50024,
+    50025,
+    50026,
+    50027,
+    50028,
+    50029,
+    50030,
+    50031,
+    50032,
+    50033,
+    50034,
+    50035,
+    50036,
+    50040,
+    50041,
+    50042,
+    50043,
+    50044,
+    50045,
+    50046,
+    50047,
+    50048,
+    50052,
+    50065,
+    50066,
+    50078,
+    50079,
+    50081,
+    50082,
+    50083,
+    50084,
+    50085,
+    50086,
+    50087,
+    50088,
+    50089,
+    50090,
+    50091,
+    50092,
+    50093
+  ],
+  "relicKeyWordLimit": 2,
+  "relics": {
+    "50001": {
+      "id": 50001,
+      "name": "拳击手套-初级",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        1
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50002": {
+      "id": 50002,
+      "name": "拳击手套-中级",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        2
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.147,
+      "isClueOnly": false
+    },
+    "50003": {
+      "id": 50003,
+      "name": "拳击手套-高级",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        5
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.237,
+      "isClueOnly": false
+    },
+    "50004": {
+      "id": 50004,
+      "name": "速度轮滑-初级",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        1
+      ],
+      "archetypeMask": 64,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50005": {
+      "id": 50005,
+      "name": "速度轮滑-中级",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        2
+      ],
+      "archetypeMask": 64,
+      "globalPickRate": 0.163,
+      "isClueOnly": false
+    },
+    "50006": {
+      "id": 50006,
+      "name": "速度轮滑-高级",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        4
+      ],
+      "archetypeMask": 64,
+      "globalPickRate": 0.157,
+      "isClueOnly": false
+    },
+    "50007": {
+      "id": 50007,
+      "name": "夹心饼干-一般",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        2
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50008": {
+      "id": 50008,
+      "name": "夹心饼干-可口",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        3
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50009": {
+      "id": 50009,
+      "name": "夹心饼干-美味",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        3,
+        2
+      ],
+      "archetypeMask": 3,
+      "globalPickRate": 0.134,
+      "isClueOnly": false
+    },
+    "50010": {
+      "id": 50010,
+      "name": "美工刀-初级",
+      "quality": 2,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        2
+      ],
+      "archetypeMask": 3,
+      "globalPickRate": 0.224,
+      "isClueOnly": false
+    },
+    "50011": {
+      "id": 50011,
+      "name": "美工刀-锋利",
+      "quality": 3,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        4
+      ],
+      "archetypeMask": 3,
+      "globalPickRate": 0.207,
+      "isClueOnly": false
+    },
+    "50013": {
+      "id": 50013,
+      "name": "手电筒-强光",
+      "quality": 2,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        1,
+        4,
+        1
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50015": {
+      "id": 50015,
+      "name": "银行卡-余额少",
+      "quality": 1,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        4
+      ],
+      "archetypeMask": 136,
+      "globalPickRate": 0.104,
+      "isClueOnly": false
+    },
+    "50016": {
+      "id": 50016,
+      "name": "银行卡-余额多",
+      "quality": 2,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        7
+      ],
+      "archetypeMask": 136,
+      "globalPickRate": 0.184,
+      "isClueOnly": false
+    },
+    "50017": {
+      "id": 50017,
+      "name": "银行卡-用不完",
+      "quality": 3,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        3,
+        3
+      ],
+      "archetypeMask": 136,
+      "globalPickRate": 0.099,
+      "isClueOnly": false
+    },
+    "50018": {
+      "id": 50018,
+      "name": "摩托头盔-一般",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        1
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50019": {
+      "id": 50019,
+      "name": "摩托头盔-中级",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        2
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50020": {
+      "id": 50020,
+      "name": "摩托头盔-高级",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        3
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50021": {
+      "id": 50021,
+      "name": "医疗箱-紧急治疗",
+      "quality": 1,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        1
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50022": {
+      "id": 50022,
+      "name": "医疗箱-完备治疗",
+      "quality": 3,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        3
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.158,
+      "isClueOnly": false
+    },
+    "50024": {
+      "id": 50024,
+      "name": "肾上腺素-高效",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        50,
+        8,
+        1060102
+      ],
+      "archetypeMask": 3,
+      "globalPickRate": 0.101,
+      "isClueOnly": false
+    },
+    "50025": {
+      "id": 50025,
+      "name": "额外电池",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        -1
+      ],
+      "archetypeMask": 16,
+      "globalPickRate": 0.245,
+      "isClueOnly": false
+    },
+    "50026": {
+      "id": 50026,
+      "name": "会员推荐信",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        1,
+        -1
+      ],
+      "archetypeMask": 12,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50027": {
+      "id": 50027,
+      "name": "维生素药丸",
+      "quality": 2,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        1
+      ],
+      "archetypeMask": 4,
+      "globalPickRate": 0.079,
+      "isClueOnly": false
+    },
+    "50028": {
+      "id": 50028,
+      "name": "大背包",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        1
+      ],
+      "archetypeMask": 4,
+      "globalPickRate": 0.094,
+      "isClueOnly": false
+    },
+    "50029": {
+      "id": 50029,
+      "name": "魔法秘典",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        3
+      ],
+      "archetypeMask": 4,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50030": {
+      "id": 50030,
+      "name": "手持风扇-小",
+      "quality": 1,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        6,
+        1
+      ],
+      "archetypeMask": 16,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50031": {
+      "id": 50031,
+      "name": "智能手表",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        5,
+        1
+      ],
+      "archetypeMask": 4,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50032": {
+      "id": 50032,
+      "name": "标记喷罐",
+      "quality": 1,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        1
+      ],
+      "archetypeMask": 36,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50033": {
+      "id": 50033,
+      "name": "可口糖果",
+      "quality": 2,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        1,
+        1,
+        1
+      ],
+      "archetypeMask": 6,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50034": {
+      "id": 50034,
+      "name": "大碗炖肉",
+      "quality": 3,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        5,
+        1,
+        1
+      ],
+      "archetypeMask": 130,
+      "globalPickRate": 0.113,
+      "isClueOnly": false
+    },
+    "50035": {
+      "id": 50035,
+      "name": "小猪存钱罐",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        2,
+        3
+      ],
+      "archetypeMask": 12,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50036": {
+      "id": 50036,
+      "name": "“8面”骰子",
+      "quality": 1,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        8,
+        8,
+        1
+      ],
+      "archetypeMask": 200,
+      "globalPickRate": 0.117,
+      "isClueOnly": false
+    },
+    "50040": {
+      "id": 50040,
+      "name": "缓冲盾牌",
+      "quality": 1,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        2,
+        3
+      ],
+      "archetypeMask": 11,
+      "globalPickRate": 0.218,
+      "isClueOnly": false
+    },
+    "50041": {
+      "id": 50041,
+      "name": "友情徽章",
+      "quality": 2,
+      "keywordType": 1,
+      "mapLimit": [],
+      "params": [
+        2
+      ],
+      "archetypeMask": 130,
+      "globalPickRate": 0.162,
+      "isClueOnly": false
+    },
+    "50042": {
+      "id": 50042,
+      "name": "ATM机",
+      "quality": 1,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        1,
+        1
+      ],
+      "archetypeMask": 136,
+      "globalPickRate": 0.103,
+      "isClueOnly": false
+    },
+    "50043": {
+      "id": 50043,
+      "name": "星币锤",
+      "quality": 3,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        5,
+        20,
+        -6,
+        30
+      ],
+      "archetypeMask": 9,
+      "globalPickRate": 0.133,
+      "isClueOnly": false
+    },
+    "50044": {
+      "id": 50044,
+      "name": "鹰眼瞄具",
+      "quality": 3,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        1,
+        2
+      ],
+      "archetypeMask": 33,
+      "globalPickRate": 0.188,
+      "isClueOnly": false
+    },
+    "50045": {
+      "id": 50045,
+      "name": "忍术飞镖",
+      "quality": 3,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        1,
+        1
+      ],
+      "archetypeMask": 36,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50046": {
+      "id": 50046,
+      "name": "标靶",
+      "quality": 1,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        1,
+        4,
+        1
+      ],
+      "archetypeMask": 33,
+      "globalPickRate": 0.149,
+      "isClueOnly": false
+    },
+    "50047": {
+      "id": 50047,
+      "name": "魔法箭袋",
+      "quality": 2,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        1,
+        1
+      ],
+      "archetypeMask": 36,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50048": {
+      "id": 50048,
+      "name": "手持风扇-大",
+      "quality": 2,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        6,
+        1,
+        1
+      ],
+      "archetypeMask": 20,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50052": {
+      "id": 50052,
+      "name": "普通瞄具",
+      "quality": 2,
+      "keywordType": 3,
+      "mapLimit": [],
+      "params": [
+        2,
+        1
+      ],
+      "archetypeMask": 33,
+      "globalPickRate": 0.226,
+      "isClueOnly": false
+    },
+    "50065": {
+      "id": 50065,
+      "name": "优雅之羽",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        1,
+        4
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50066": {
+      "id": 50066,
+      "name": "探天卫星",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        3,
+        6,
+        1,
+        21001
+      ],
+      "archetypeMask": 4,
+      "globalPickRate": 0.081,
+      "isClueOnly": false
+    },
+    "50078": {
+      "id": 50078,
+      "name": "紫色飞星",
+      "quality": 2,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        -1,
+        1
+      ],
+      "archetypeMask": 128,
+      "globalPickRate": 0.134,
+      "isClueOnly": false
+    },
+    "50079": {
+      "id": 50079,
+      "name": "金色飞星",
+      "quality": 3,
+      "keywordType": 2,
+      "mapLimit": [],
+      "params": [
+        -2,
+        1
+      ],
+      "archetypeMask": 128,
+      "globalPickRate": 0.112,
+      "isClueOnly": false
+    },
+    "50081": {
+      "id": 50081,
+      "name": "书签",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        2
+      ],
+      "archetypeMask": 5,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50082": {
+      "id": 50082,
+      "name": "磨刀石",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        50,
+        4,
+        1060102,
+        -1,
+        5008202
+      ],
+      "archetypeMask": 3,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50083": {
+      "id": 50083,
+      "name": "循环往复",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [],
+      "params": [
+        3,
+        3
+      ],
+      "archetypeMask": 0,
+      "globalPickRate": 0.174,
+      "isClueOnly": false
+    },
+    "50084": {
+      "id": 50084,
+      "name": "能量回收",
+      "quality": 1,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        5,
+        2,
+        5,
+        1
+      ],
+      "archetypeMask": 64,
+      "globalPickRate": 0.096,
+      "isClueOnly": false
+    },
+    "50085": {
+      "id": 50085,
+      "name": "电流剑",
+      "quality": 1,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        2,
+        7,
+        2
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.139,
+      "isClueOnly": false
+    },
+    "50086": {
+      "id": 50086,
+      "name": "安全气囊",
+      "quality": 2,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        1,
+        -6
+      ],
+      "archetypeMask": 2,
+      "globalPickRate": 0.107,
+      "isClueOnly": false
+    },
+    "50087": {
+      "id": 50087,
+      "name": "电击手套",
+      "quality": 2,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        3,
+        -2,
+        2,
+        1,
+        5008702
+      ],
+      "archetypeMask": 21,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50088": {
+      "id": 50088,
+      "name": "跃迁引擎",
+      "quality": 1,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        3,
+        2,
+        5008802
+      ],
+      "archetypeMask": 64,
+      "globalPickRate": 0.02,
+      "isClueOnly": false
+    },
+    "50089": {
+      "id": 50089,
+      "name": "电流核心",
+      "quality": 2,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        -5,
+        -1,
+        1
+      ],
+      "archetypeMask": 20,
+      "globalPickRate": 0.08,
+      "isClueOnly": false
+    },
+    "50090": {
+      "id": 50090,
+      "name": "永动机",
+      "quality": 3,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        6,
+        6,
+        2
+      ],
+      "archetypeMask": 64,
+      "globalPickRate": 0.129,
+      "isClueOnly": false
+    },
+    "50091": {
+      "id": 50091,
+      "name": "电磁炮",
+      "quality": 3,
+      "keywordType": 4,
+      "mapLimit": [],
+      "params": [
+        2,
+        -4,
+        50
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.137,
+      "isClueOnly": false
+    },
+    "50092": {
+      "id": 50092,
+      "name": "放大镜",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [
+        82016
+      ],
+      "params": [
+        1,
+        1,
+        1,
+        4
+      ],
+      "archetypeMask": 515,
+      "globalPickRate": 0.153,
+      "isClueOnly": false
+    },
+    "50093": {
+      "id": 50093,
+      "name": "汉娜人偶",
+      "quality": 2,
+      "keywordType": 0,
+      "mapLimit": [
+        82016
+      ],
+      "params": [
+        1,
+        2000
+      ],
+      "archetypeMask": 648,
+      "globalPickRate": 0.096,
+      "isClueOnly": false
+    },
+    "50097": {
+      "id": 50097,
+      "name": "未解的形态",
+      "quality": 1,
+      "keywordType": 0,
+      "mapLimit": [
+        81005
+      ],
+      "params": [
+        1,
+        1,
+        3,
+        50098,
+        50099,
+        50100,
+        50101
+      ],
+      "archetypeMask": 448,
+      "globalPickRate": 0.02,
+      "isClueOnly": true
+    },
+    "50098": {
+      "id": 50098,
+      "name": "魔法扫帚",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [
+        81005
+      ],
+      "params": [
+        2,
+        2,
+        1
+      ],
+      "archetypeMask": 192,
+      "globalPickRate": 0.133,
+      "isClueOnly": true
+    },
+    "50099": {
+      "id": 50099,
+      "name": "小白鸟",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [
+        81005
+      ],
+      "params": [
+        1
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.133,
+      "isClueOnly": true
+    },
+    "50100": {
+      "id": 50100,
+      "name": "仪礼剑",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [
+        81005
+      ],
+      "params": [
+        1,
+        1
+      ],
+      "archetypeMask": 1,
+      "globalPickRate": 0.133,
+      "isClueOnly": true
+    },
+    "50101": {
+      "id": 50101,
+      "name": "花型头饰",
+      "quality": 3,
+      "keywordType": 0,
+      "mapLimit": [
+        81005
+      ],
+      "params": [
+        1,
+        1
+      ],
+      "archetypeMask": 132,
+      "globalPickRate": 0.134,
+      "isClueOnly": true
+    }
+  },
+  "heroes": {
+    "101": {
+      "id": 101,
+      "name": "帕露南",
+      "hp": 10,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 10101,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        1
+      ],
+      "pvePassives": [
+        10111
+      ],
+      "archetypeMask": 200,
+      "winRate": 0.969
+    },
+    "102": {
+      "id": 102,
+      "name": "芬妮",
+      "hp": 10,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 10201,
+      "pveSkillCd": 3,
+      "pveSkillParams": [],
+      "pvePassives": [
+        10211
+      ],
+      "archetypeMask": 138,
+      "winRate": 0.956
+    },
+    "103": {
+      "id": 103,
+      "name": "阿兰娜",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 10301,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        10311
+      ],
+      "pvePassives": [
+        10311
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.942
+    },
+    "104": {
+      "id": 104,
+      "name": "小町",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 10401,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1
+      ],
+      "pvePassives": [
+        10411
+      ],
+      "archetypeMask": 165,
+      "winRate": 0.947
+    },
+    "105": {
+      "id": 105,
+      "name": "派德曼",
+      "hp": 9,
+      "atk": 2,
+      "def": 2,
+      "pveActiveSkill": 10501,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        10511
+      ],
+      "pvePassives": [
+        10511
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.906
+    },
+    "106": {
+      "id": 106,
+      "name": "帕帕拉",
+      "hp": 10,
+      "atk": 2,
+      "def": 1,
+      "pveActiveSkill": 10601,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        50,
+        -3
+      ],
+      "pvePassives": [
+        10611
+      ],
+      "archetypeMask": 131,
+      "winRate": 0.93
+    },
+    "107": {
+      "id": 107,
+      "name": "恋",
+      "hp": 8,
+      "atk": 2,
+      "def": 1,
+      "pveActiveSkill": 10702,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1071101,
+        -99
+      ],
+      "pvePassives": [
+        10712
+      ],
+      "archetypeMask": 138,
+      "winRate": 0.966
+    },
+    "108": {
+      "id": 108,
+      "name": "米米",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 10801,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1
+      ],
+      "pvePassives": [
+        10811
+      ],
+      "archetypeMask": 139,
+      "winRate": 0.941
+    },
+    "109": {
+      "id": 109,
+      "name": "Z3000",
+      "hp": 10,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 10902,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        7,
+        1,
+        -5
+      ],
+      "pvePassives": [
+        10912
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.945
+    },
+    "110": {
+      "id": 110,
+      "name": "潘大猛",
+      "hp": 14,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 11002,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        20002,
+        20014
+      ],
+      "pvePassives": [
+        11012
+      ],
+      "archetypeMask": 139,
+      "winRate": 0.955
+    },
+    "111": {
+      "id": 111,
+      "name": "墨影",
+      "hp": 10,
+      "atk": 2,
+      "def": 1,
+      "pveActiveSkill": 11102,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        11111,
+        1
+      ],
+      "pvePassives": [
+        11111
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.96
+    },
+    "112": {
+      "id": 112,
+      "name": "璐璐",
+      "hp": 9,
+      "atk": 2,
+      "def": 2,
+      "pveActiveSkill": 11202,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        10,
+        1,
+        0,
+        3
+      ],
+      "pvePassives": [
+        11212
+      ],
+      "archetypeMask": 139,
+      "winRate": 0.948
+    },
+    "113": {
+      "id": 113,
+      "name": "姬梦枫",
+      "hp": 10,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 11302,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        2,
+        4,
+        1131201
+      ],
+      "pvePassives": [
+        11312,
+        11313
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.927
+    },
+    "114": {
+      "id": 114,
+      "name": "蓝海晴",
+      "hp": 10,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 11402,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        1,
+        3
+      ],
+      "pvePassives": [
+        11411
+      ],
+      "archetypeMask": 200,
+      "winRate": 0.97
+    },
+    "115": {
+      "id": 115,
+      "name": "美咲",
+      "hp": 9,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 11502,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        4,
+        1,
+        -2,
+        1
+      ],
+      "pvePassives": [
+        11511
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.931
+    },
+    "116": {
+      "id": 116,
+      "name": "娜蒂斯",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 11601,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        3
+      ],
+      "pvePassives": [
+        11611
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.953
+    },
+    "117": {
+      "id": 117,
+      "name": "茉莉",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 11701,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        -3,
+        3
+      ],
+      "pvePassives": [
+        11711
+      ],
+      "archetypeMask": 195,
+      "winRate": 0.944
+    },
+    "118": {
+      "id": 118,
+      "name": "阿尔",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 11802,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        3,
+        1
+      ],
+      "pvePassives": [
+        11812
+      ],
+      "archetypeMask": 136,
+      "winRate": 0.969
+    },
+    "119": {
+      "id": 119,
+      "name": "星魅琉华",
+      "hp": 9,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 11902,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        2,
+        21,
+        2
+      ],
+      "pvePassives": [
+        11912
+      ],
+      "archetypeMask": 225,
+      "winRate": 0.963
+    },
+    "120": {
+      "id": 120,
+      "name": "南希露",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 12002,
+      "pveSkillCd": 3,
+      "pveSkillParams": [],
+      "pvePassives": [
+        12012
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.967
+    },
+    "121": {
+      "id": 121,
+      "name": "凛",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 12102,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        20031,
+        3
+      ],
+      "pvePassives": [
+        12112
+      ],
+      "archetypeMask": 165,
+      "winRate": 0.955
+    },
+    "122": {
+      "id": 122,
+      "name": "梅加斯",
+      "hp": 9,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 12202,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        3,
+        2,
+        6,
+        3,
+        1
+      ],
+      "pvePassives": [
+        12211
+      ],
+      "archetypeMask": 175,
+      "winRate": 0.977
+    },
+    "123": {
+      "id": 123,
+      "name": "姬梦朝",
+      "hp": 10,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 12302,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        20027,
+        20029
+      ],
+      "pvePassives": [
+        12312,
+        12313
+      ],
+      "archetypeMask": 131,
+      "winRate": 0.948
+    },
+    "124": {
+      "id": 124,
+      "name": "照",
+      "hp": 9,
+      "atk": 2,
+      "def": 1,
+      "pveActiveSkill": 12402,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        50,
+        1241201,
+        2,
+        1,
+        1
+      ],
+      "pvePassives": [
+        12412
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.953
+    },
+    "125": {
+      "id": 125,
+      "name": "摩西",
+      "hp": 11,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 12502,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        0,
+        125,
+        10010
+      ],
+      "pvePassives": [
+        12512
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.956
+    },
+    "126": {
+      "id": 126,
+      "name": "真梦梓",
+      "hp": 9,
+      "atk": 2,
+      "def": 1,
+      "pveActiveSkill": 12602,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        5,
+        1,
+        3,
+        1,
+        10012,
+        10013,
+        1,
+        1261201
+      ],
+      "pvePassives": [
+        12612,
+        12613
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.955
+    },
+    "127": {
+      "id": 127,
+      "name": "邦妮",
+      "hp": 9,
+      "atk": 2,
+      "def": 1,
+      "pveActiveSkill": 12702,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        2,
+        1271201,
+        12702,
+        12703,
+        12704,
+        12705
+      ],
+      "pvePassives": [
+        12712
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.962
+    },
+    "128": {
+      "id": 128,
+      "name": "玲玲",
+      "hp": 10,
+      "atk": 2,
+      "def": 2,
+      "pveActiveSkill": 12802,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        7,
+        -2,
+        2,
+        20033
+      ],
+      "pvePassives": [
+        12812
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.949
+    },
+    "129": {
+      "id": 129,
+      "name": "赛克斯",
+      "hp": 9,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 12902,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        4,
+        2,
+        12912,
+        12922,
+        12904,
+        1291201
+      ],
+      "pvePassives": [
+        12912
+      ],
+      "archetypeMask": 147,
+      "winRate": 0.97
+    },
+    "130": {
+      "id": 130,
+      "name": "苍鲤",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 13002,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        10,
+        1,
+        13012,
+        1,
+        1301203,
+        13013
+      ],
+      "pvePassives": [
+        13012,
+        13013
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.953
+    },
+    "301": {
+      "id": 301,
+      "name": "超绝最可爱天使酱",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 30102,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        1,
+        7,
+        3,
+        3,
+        3011201
+      ],
+      "pvePassives": [
+        30112,
+        30113
+      ],
+      "archetypeMask": 138,
+      "winRate": 0.953
+    },
+    "302": {
+      "id": 302,
+      "name": "主播女孩",
+      "hp": 9,
+      "atk": 1,
+      "def": 4,
+      "pveActiveSkill": 30201,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        3021101,
+        1,
+        1,
+        4
+      ],
+      "pvePassives": [
+        30211,
+        30213
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.951
+    },
+    "303": {
+      "id": 303,
+      "name": "吉尔·斯汀雷",
+      "hp": 10,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 30302,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        3,
+        1,
+        1,
+        1,
+        3031101
+      ],
+      "pvePassives": [
+        30311
+      ],
+      "archetypeMask": 138,
+      "winRate": 0.966
+    },
+    "304": {
+      "id": 304,
+      "name": "多萝西·海兹",
+      "hp": 8,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 30402,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        1,
+        3041201,
+        5,
+        5,
+        1
+      ],
+      "pvePassives": [
+        30412
+      ],
+      "archetypeMask": 131,
+      "winRate": 0.977
+    },
+    "305": {
+      "id": 305,
+      "name": "远野汉娜",
+      "hp": 9,
+      "atk": 1,
+      "def": 2,
+      "pveActiveSkill": 30502,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        2
+      ],
+      "pvePassives": [
+        30512,
+        30513
+      ],
+      "archetypeMask": 200,
+      "winRate": 0.959
+    },
+    "306": {
+      "id": 306,
+      "name": "橘雪莉",
+      "hp": 10,
+      "atk": 2,
+      "def": 1,
+      "pveActiveSkill": 30602,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        3,
+        7,
+        -2
+      ],
+      "pvePassives": [
+        30612,
+        30613
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.957
+    },
+    "307": {
+      "id": 307,
+      "name": "二阶堂希罗",
+      "hp": 7,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 30702,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        6,
+        -1,
+        3,
+        1,
+        3071402
+      ],
+      "pvePassives": [
+        30713,
+        30714,
+        30715
+      ],
+      "archetypeMask": 163,
+      "winRate": 0.962
+    },
+    "308": {
+      "id": 308,
+      "name": "樱羽艾玛",
+      "hp": 9,
+      "atk": 1,
+      "def": 1,
+      "pveActiveSkill": 30802,
+      "pveSkillCd": 3,
+      "pveSkillParams": [
+        3,
+        2,
+        1,
+        2,
+        2
+      ],
+      "pvePassives": [
+        30812,
+        30813
+      ],
+      "archetypeMask": 140,
+      "winRate": 0.969
+    }
+  }
+}

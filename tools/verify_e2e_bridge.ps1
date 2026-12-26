@@ -1,14 +1,20 @@
 ﻿param(
     [int]$Port = 47829,
-    [string]$ModelPath = "E:\工作流\星枢战术顾问\ml\data\models\advisor_pointer_v1.onnx"
+    [string]$ModelPath = ""
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $csc = "D:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\Roslyn\csc.exe"
 
+if ([string]::IsNullOrWhiteSpace($ModelPath)) {
+    $v2 = Join-Path $repoRoot "ml\data\models\advisor_pointer_v2.onnx"
+    $v1 = Join-Path $repoRoot "ml\data\models\advisor_pointer_v1.onnx"
+    $ModelPath = if (Test-Path $v2) { $v2 } else { $v1 }
+}
+
 if (-not (Test-Path $ModelPath)) {
-    throw "Trained ONNX model not found at $ModelPath. Run python -m advisor_ml.train first."
+    throw "Trained ONNX model not found at $ModelPath. Run python -m advisor_ml.train_rl or advisor_ml.train first."
 }
 
 $tmpDir = Join-Path $repoRoot "plugin\bin\E2E"
@@ -50,7 +56,7 @@ internal static class TcpBridgeProbe
             return 2;
         }
         var fusedChip = TacticalEngine.Evaluate(chipFrame, chipRes);
-        Console.WriteLine($"[E2E-CHIP] engine={fusedChip.EngineSource} latency={fusedChip.LatencyMs:0.2}ms top1={fusedChip.Top1.Label}({fusedChip.Top1.ItemId}) prob={fusedChip.Top1.Probability:0.000}");
+        Console.WriteLine($"[E2E-CHIP] engine={fusedChip.EngineSource} latency={fusedChip.LatencyMs:0.2}ms winProb={chipRes.WinProbability:0.000} top1={fusedChip.Top1.Label}({fusedChip.Top1.ItemId}) prob={fusedChip.Top1.Probability:0.000}");
         if (fusedChip.Top1.ItemId != 50066)
         {
             Console.Error.WriteLine("[FAIL] Expected 50066 Top1 from ONNX sidecar!");

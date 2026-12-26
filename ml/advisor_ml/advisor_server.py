@@ -1,12 +1,13 @@
 """
-Local Phase 2 TCP Inference Sidecar for XingShu Advisor (default 127.0.0.1:47820).
+Local Phase 2 TCP Inference Sidecar for XingShu Advisor & XingShu Offline PVE (default 127.0.0.1:47820).
 
-Wire protocol (matches plugin/src/Protocol/AdvisorTcpClient.cs):
+Wire protocol (matches plugin/src/Protocol/AdvisorTcpClient.cs & offline_pve/OfflineAiDriver.cs):
   - 4-byte big-endian unsigned uint32 payload length + UTF-8 JSON body
   - Supported `cmd`:
-      "hello" -> {"ok": true, "serverVersion": "0.1.0", "model": "..."}
-      "infer" -> {"ok": true, "reqId": ..., "engine": "phase2-onnx[+uxguard]", "latencyMs": ..., "headline": ..., "summary": ..., "ranked": [...]}
-      "ping"  -> {"ok": true, "inferences": N}
+      "hello"  -> {"ok": true, "serverVersion": "0.2.0", "model": "...", "schemaVersion": 2}
+      "infer"  -> {"ok": true, "reqId": ..., "engine": "...", "winProb": ..., "probs": [...], "ranked": [...]}
+      "reload" -> {"ok": true, "model": "...", "schemaVersion": 2}
+      "ping"   -> {"ok": true, "inferences": N}
 """
 
 from __future__ import annotations
@@ -22,7 +23,14 @@ from .infer_onnx import OnnxAdvisorInference
 from .schema import DEFAULT_PRIORS_PATH
 
 MAX_PAYLOAD_BYTES = 256 * 1024
-DEFAULT_MODEL_PATH = Path(__file__).resolve().parent.parent / "data" / "models" / "advisor_pointer_v1.onnx"
+MODELS_DIR = Path(__file__).resolve().parent.parent / "data" / "models"
+DEFAULT_MODEL_V2 = MODELS_DIR / "advisor_pointer_v2.onnx"
+DEFAULT_MODEL_V1 = MODELS_DIR / "advisor_pointer_v1.onnx"
+DEFAULT_MODEL_PATH = DEFAULT_MODEL_V2 if DEFAULT_MODEL_V2.exists() else DEFAULT_MODEL_V1
+
+
+def _resolve_default_model() -> Path:
+    return DEFAULT_MODEL_V2 if DEFAULT_MODEL_V2.exists() else DEFAULT_MODEL_V1
 
 
 def _recv_exact(sock, count: int) -> bytes:
@@ -78,11 +86,19 @@ class AdvisorRequestHandler(socketserver.BaseRequestHandler):
             if cmd == "hello":
                 reply = {
                     "ok": True,
-                    "serverVersion": "0.1.0",
+                    "serverVersion": "0.2.0",
                     "model": engine.onnx_path.name,
+                    "schemaVersion": engine.schema_version,
+                    "hasValueHead": engine.has_value_head,
                 }
             elif cmd == "ping":
                 reply = {"ok": True, "inferences": engine.total_inferences}
+            elif cmd == "reload":
+                new_path = msg.get("modelPath")
+                try:
+                    reply = engine.reload(new_path if isinstance(new_path, str) and new_path else None)
+                except Exception as exc:
+                    reply = {"ok": False, "error": str(exc)}
             elif cmd == "infer":
                 frame = msg.get("frame")
                 if isinstance(frame, dict):
@@ -103,12 +119,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run XingShu Advisor Phase 2 local ONNX TCP sidecar.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=47820)
-    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL_PATH)
+    parser.add_argument("--model", type=Path, default=None)
     parser.add_argument("--priors", type=Path, default=DEFAULT_PRIORS_PATH)
     args = parser.parse_args()
 
-    engine = OnnxAdvisorInference(args.model, args.priors)
-    print(f"[sidecar] Loaded ONNX model: {args.model}")
+    model_path = args.model or _resolve_default_model()
+    engine = OnnxAdvisorInference(model_path, args.priors)
+    print(f"[sidecar] Loaded ONNX v{engine.schema_version} model: {model_path} (valueHead={engine.has_value_head})")
     print(f"[sidecar] Listening on {args.host}:{args.port} (127.0.0.1 local only)")
     with AdvisorTcpServer((args.host, args.port), engine) as srv:
         try:

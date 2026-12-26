@@ -209,6 +209,165 @@ class TestAdvisorMlPipeline(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_06_map82016_rules_zigzag_and_schema_v2(self) -> None:
+        from advisor_ml.schema import ACT_DIM_V2, MAX_ACTIONS_V2, STATE_DIM_V2, encode_decision_frame_v2
+        from advisor_ml.sim_82016 import Map82016Rules
+
+        rules = Map82016Rules.load()
+        self.assertEqual(len(rules.nodes), 42)
+        self.assertEqual(rules.cards[10001]["params"], [1, 3])
+        self.assertIn(50092, rules.relic_pool)
+        self.assertNotIn(50097, rules.relic_pool)
+
+        # Verify v2 distinguishes defend vs dodge cleanly (fixing v1 identical-bit bug!)
+        frame = {
+            "schemaVersion": 2,
+            "kind": "FightDefendDodge",
+            "round": 4,
+            "difficulty": 3,
+            "self": {"heroId": 125, "hp": 8, "maxHp": 11, "atk": 4, "def": 1, "gold": 16, "level": 1, "nextStarGold": 20, "mosesPassiveStacks": 2},
+            "fight": {"isAttacker": False, "isMonster": True, "dodgeAvail": True, "mosesZeroMark": True, "oppHp": 20, "oppAtkMax": 6, "selfDefMin": 1, "revealedDie": 0},
+            "actions": [
+                {"index": 0, "type": "defend", "label": "防御", "enabled": True},
+                {"index": 1, "type": "dodge", "label": "闪避", "enabled": True},
+            ],
+        }
+        s, a, m = encode_decision_frame_v2(frame, self.catalog, max_actions=MAX_ACTIONS_V2)
+        self.assertEqual(s.shape, (1, STATE_DIM_V2))
+        self.assertEqual(a.shape, (1, MAX_ACTIONS_V2, ACT_DIM_V2))
+        self.assertEqual(m.shape, (1, MAX_ACTIONS_V2))
+        self.assertGreater(float(np.sum(np.abs(a[0, 0] - a[0, 1]))), 1.5, "defend and dodge must have distinct v2 features")
+
+    def test_07_actor_critic_v2_finite_diff_gradients_all_modes(self) -> None:
+        from advisor_ml.model import EntityPointerActorCriticV2
+        from advisor_ml.schema import ACT_DIM_V2, STATE_DIM_V2
+
+        rng = np.random.default_rng(19)
+        net = EntityPointerActorCriticV2(state_dim=STATE_DIM_V2, act_dim=ACT_DIM_V2, d_model=12, v_hid=8, seed=19)
+        s = rng.standard_normal((4, STATE_DIM_V2)).astype(np.float32) * 0.4
+        a = rng.standard_normal((4, 5, ACT_DIM_V2)).astype(np.float32) * 0.4
+        m = np.array([[1, 1, 1, 0, 0], [1, 1, 1, 1, 0], [1, 1, 0, 0, 0], [1, 1, 1, 1, 1]], dtype=np.float32)
+        chosen = np.array([1, 2, 0, 3], dtype=np.int64)
+        bc_t = np.array([0, 2, 1, 3], dtype=np.int64)
+        adv = np.array([0.8, -0.6, 0.4, -0.3], dtype=np.float32)
+        old_lp = np.array([-1.1, -1.4, -0.7, -1.6], dtype=np.float32)
+        y_win = np.array([1.0, 0.0, 1.0, 0.0], dtype=np.float32)
+        y_ret = np.array([0.85, 0.15, 0.70, 0.25], dtype=np.float32)
+
+        for mode in ("bc", "ppo", "awr"):
+            _, grads = net.rl_loss_and_grads(
+                s, a, m, chosen, advantages=adv, old_log_probs=old_lp,
+                bc_targets=bc_t, target_win=y_win, target_return=y_ret,
+                mode=mode, bc_coef=0.2, v_coef=0.5, ent_coef=0.02,
+            )
+            eps = 1e-3
+            for pname in ("W_s", "W_a", "W_q", "W_o", "W_pq", "W_pk", "W_val", "W_v1", "W_v2"):
+                param = net.params[pname]
+                orig = param.flat[0]
+                param.flat[0] = orig + eps
+                lp, _ = net.rl_loss_and_grads(
+                    s, a, m, chosen, advantages=adv, old_log_probs=old_lp,
+                    bc_targets=bc_t, target_win=y_win, target_return=y_ret,
+                    mode=mode, bc_coef=0.2, v_coef=0.5, ent_coef=0.02,
+                )
+                param.flat[0] = orig - eps
+                lm, _ = net.rl_loss_and_grads(
+                    s, a, m, chosen, advantages=adv, old_log_probs=old_lp,
+                    bc_targets=bc_t, target_win=y_win, target_return=y_ret,
+                    mode=mode, bc_coef=0.2, v_coef=0.5, ent_coef=0.02,
+                )
+                param.flat[0] = orig
+                fd = (lp["total_loss"] - lm["total_loss"]) / (2.0 * eps)
+                ana = float(grads[pname].flat[0])
+                self.assertLess(abs(fd - ana), 4e-3, f"[{mode}] grad mismatch on {pname}: fd={fd} vs ana={ana}")
+
+    def test_08_onnx_v2_dynamic_k_export_and_sidecar_winprob_reload(self) -> None:
+        from advisor_ml.model import EntityPointerActorCriticV2
+        from advisor_ml.schema import ACT_DIM_V2, STATE_DIM_V2
+
+        net = EntityPointerActorCriticV2(d_model=24, v_hid=16, seed=99)
+        with tempfile.TemporaryDirectory() as td:
+            onnx_path = Path(td) / "test_v2.onnx"
+            net.export_onnx(onnx_path)
+            self.assertLess(onnx_path.stat().st_size, 200_000)
+
+            sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+            rng = np.random.default_rng(5)
+            for k in (2, 5, 16):
+                s = rng.standard_normal((2, STATE_DIM_V2)).astype(np.float32)
+                a = rng.standard_normal((2, k, ACT_DIM_V2)).astype(np.float32)
+                m = np.ones((2, k), dtype=np.float32)
+                np_l, np_w = net.forward(s, a, m)
+                ort_l, ort_w = sess.run(["logits", "win_prob"], {"state_feat": s, "action_feats": a, "action_mask": m})
+                self.assertLess(float(np.max(np.abs(np_l - ort_l))), 1e-4)
+                self.assertLess(float(np.max(np.abs(np_w - ort_w))), 1e-5)
+
+            # Verify live v2 TCP sidecar returns winProb, probs, and supports reload
+            engine = OnnxAdvisorInference(onnx_path)
+            self.assertEqual(engine.schema_version, 2)
+            self.assertTrue(engine.has_value_head)
+            srv = AdvisorTcpServer(("127.0.0.1", 0), engine)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=3.0) as cli:
+                    write_framed_json(cli, {"cmd": "hello"})
+                    h = read_framed_json(cli)
+                    self.assertEqual(h["schemaVersion"], 2)
+
+                    frame = {
+                        "schemaVersion": 2,
+                        "kind": "FillingStation",
+                        "round": 4,
+                        "self": {"heroId": 125, "hp": 10, "maxHp": 11, "gold": 18, "level": 0, "nextStarGold": 15},
+                        "actions": [
+                            {"index": 0, "type": "stop_upgrade", "label": "停留升星", "enabled": True},
+                            {"index": 1, "type": "continue_move", "label": "继续前进", "enabled": True},
+                        ],
+                    }
+                    write_framed_json(cli, {"cmd": "infer", "reqId": 77, "frame": frame})
+                    r = read_framed_json(cli)
+                    self.assertTrue(r["ok"])
+                    self.assertIn("winProb", r)
+                    self.assertGreaterEqual(r["winProb"], 0.0)
+                    self.assertLessEqual(r["winProb"], 1.0)
+                    self.assertEqual(len(r["probs"]), 2)
+                    # UXGuard locks stop_upgrade when gold>=nextStarGold!
+                    self.assertEqual(r["ranked"][0]["type"], "stop_upgrade")
+
+                    write_framed_json(cli, {"cmd": "reload"})
+                    rl = read_framed_json(cli)
+                    self.assertTrue(rl["ok"])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_09_sim82016_headless_rollout_and_episode_jsonl_roundtrip(self) -> None:
+        from advisor_ml.episodes import build_training_tensors, load_episodes_jsonl, save_episodes_jsonl
+        from advisor_ml.sim_82016 import Map82016Rules, Phase1HeuristicPolicy, RandomLegalPolicy, Sim82016
+
+        rules = Map82016Rules.load()
+        sim = Sim82016(rules, self.catalog)
+        expert = Phase1HeuristicPolicy(self.catalog)
+        rand_p = RandomLegalPolicy()
+
+        ep_d0 = sim.run_episode(expert, difficulty=0, seed=101, explore=False, record_steps=True, expert_labeler=expert)
+        ep_d3 = sim.run_episode(rand_p, difficulty=3, seed=202, explore=False, record_steps=True, expert_labeler=expert)
+        self.assertGreater(len(ep_d0["steps"]), 20)
+        self.assertGreater(len(ep_d3["steps"]), 20)
+        kinds_seen = {st["kind"] for st in ep_d0["steps"] + ep_d3["steps"]}
+        self.assertTrue({"ChipSelect", "FightChallenge", "FightDefendDodge", "ForkRoute"}.issubset(kinds_seen))
+
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "ep.jsonl"
+            save_episodes_jsonl([ep_d0, ep_d3], p)
+            loaded = load_episodes_jsonl(p)
+            self.assertEqual(len(loaded), 2)
+            batch = build_training_tensors(loaded, self.catalog)
+            self.assertGreater(batch["state"].shape[0], 30)
+            self.assertTrue(np.all(np.isfinite(batch["advantages"])))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

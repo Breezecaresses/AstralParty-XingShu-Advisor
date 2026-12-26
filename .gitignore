@@ -24,6 +24,7 @@ ml/data/raw_*
 ml/data/server_*
 ml/data/rep_*
 ml/data/decision_frames*.jsonl
+ml/data/*_episodes*.jsonl
 ml/data/models/
 
 # Python & IDE
