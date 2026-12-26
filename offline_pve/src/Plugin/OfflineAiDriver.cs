@@ -63,6 +63,8 @@ namespace XingShu.OfflinePve.Plugin
         private float _idleEnteredUnscaled = -1f;
         private long _idleTrackedPid = -1;
         private int _idleTrackedRound = -1;
+        private long _lastRelicClickSn = -1L;
+        private float _lastRelicClickUnscaled = -10f;
         private float _lastFsmProgressUnscaled;
         private string _lastStateDigest = "";
 
@@ -163,8 +165,24 @@ namespace XingShu.OfflinePve.Plugin
                 {
                     Time.timeScale = 1f;
                 }
+                // Safety net: if user exited mid-relic via game's built-in Esc/Exit menu,
+                // cancel any pending local relic offer and hide any ghost RelicWindow over Home.
+                try
+                {
+                    var smCheck = SimpleSingletonProvider<SceneManager>.hasInstance ? SimpleSingletonProvider<SceneManager>.inst : null;
+                    if (smCheck != null && smCheck.currentType != null && smCheck.currentType.Value == SceneType.Home)
+                    {
+                        if (PveRelicReward.PendingSn != 0L || (SimpleSingletonProvider<UIManager>.hasInstance && SimpleSingletonProvider<UIManager>.inst.relic.isShowing))
+                        {
+                            PveRelicReward.CancelAndHide();
+                            PveManager.HideOfflineBattlePopups();
+                        }
+                    }
+                }
+                catch { }
                 _trackedManager = null;
                 _episodeStartedForCurrentManager = false;
+                _lastRelicClickSn = -1L;
 
                 if (_autoRestartAtUnscaled > 0f && Time.unscaledTime >= _autoRestartAtUnscaled)
                 {
@@ -520,26 +538,40 @@ namespace XingShu.OfflinePve.Plugin
 
         private bool TryDriveRelicWindow(GameLogicManager logic, BattlePlayerData self, RelicWindow win, int round)
         {
+            if (!PveRelicReward.IsReadyForClick) return false;
+            var room = logic.room?.curRoomInfo;
+            if (room == null || room.info == null || room.info.MapType == 10) return false;
+
             var ui = win.contentPane as UIRelicWindow;
             if (ui == null || ui.isDisposed || ui.list_Relic == null || ui.list_Relic.numChildren <= 0) return false;
 
+            long sn = PveRelicReward.PendingSn;
+            if (sn != 0L && sn == _lastRelicClickSn && Time.unscaledTime - _lastRelicClickUnscaled < 1.5f)
+            {
+                return true; // wait for HandleSelectAsync to finish granting & closing
+            }
+
             var items = new List<UIRelic_Button_Item>(4);
+            var slotIndices = new List<int>(4);
             var ids = new List<int>(4);
             var quals = new List<int>(4);
             for (int i = 0; i < ui.list_Relic.numChildren; i++)
             {
                 if (ui.list_Relic.GetChildAt(i) is UIRelic_Button_Item btn && !btn.isDisposed && btn.visible)
                 {
-                    int rid = 0;
-                    if (btn.data is int iv) rid = iv;
+                    // UI.RelicWindow.RendererRelicItem stores the slot index (0, 1, 2) in btn.data,
+                    // NOT the relic ID! Resolve the real relic ID from PveRelicReward.PendingCandidateAt.
+                    int slotIdx = (btn.data is int iv) ? iv : i;
+                    int rid = PveRelicReward.PendingCandidateAt(slotIdx);
                     int q = 1;
                     try
                     {
-                        if (StaticConfigure.Relic != null && StaticConfigure.Relic.InfoDict.TryGetValue(rid, out var rcfg) && rcfg != null)
+                        if (rid > 0 && StaticConfigure.Relic != null && StaticConfigure.Relic.InfoDict.TryGetValue(rid, out var rcfg) && rcfg != null)
                             q = (int)rcfg.RelicQualityType;
                     }
                     catch { }
                     items.Add(btn);
+                    slotIndices.Add(slotIdx);
                     ids.Add(rid);
                     quals.Add(q);
                 }
@@ -568,13 +600,18 @@ namespace XingShu.OfflinePve.Plugin
             int chosen = ChooseAction(frameJson, scores, legal, out double[] probs, out string src);
             RecordIfEnabled(round, "ChipSelect", src, chosen, probs, frameJson);
 
-            PveLog.W("[ai-driver] relic R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> chip=" + ids[chosen] + " (" + src + ")");
+            PveLog.W("[ai-driver] relic R" + round + " P" + (PveCoop.ActiveSeat + 1)
+                + " sn=" + sn + " -> idx=" + slotIndices[chosen] + " chip=" + ids[chosen]
+                + " q=" + quals[chosen] + " mapType=" + room.info.MapType + " (" + src + ")");
+            _lastRelicClickSn = sn;
+            _lastRelicClickUnscaled = Time.unscaledTime;
+
             items[chosen].onClick.Call();
-            if (ui.btn_Select != null && ui.btn_Select.visible && ui.btn_Select.touchable)
+            if (ui.btn_Select != null && ui.btn_Select.visible && ui.btn_Select.touchable && !ui.btn_Select.grayed)
             {
                 ui.btn_Select.onClick.Call();
             }
-            _nextTickUnscaled = Time.unscaledTime + 0.30f;
+            _nextTickUnscaled = Time.unscaledTime + 0.35f;
             return true;
         }
 

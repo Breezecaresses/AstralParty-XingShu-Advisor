@@ -1475,6 +1475,7 @@ namespace JxpdPve
         {
             if (_ended) return;
             _ended = true;
+            try { PveRelicReward.CancelAndHide(); PveRelicShop.Reset(); } catch { }
             TutorialBoardGameManager gm = TutorialGame.GetSystem<TutorialBoardManager>().gameManager;
             PveLog.W("FinishGame win=" + win);
             if (win)
@@ -1549,6 +1550,7 @@ namespace JxpdPve
 
         public static void UninstallAllOfflineHooks()
         {
+            try { PveRelicReward.CancelAndHide(); } catch { }
             try { PveMonsterHooks.Uninstall(); } catch { }
             try { PveRelicReward.Uninstall(); } catch { }
             try { PveRelicShop.Uninstall(); } catch { }
@@ -1560,6 +1562,38 @@ namespace JxpdPve
             try { PveShopRpc.Uninstall(); } catch { }
             try { PveCardHook.Uninstall(); } catch { }
             try { PveHeroSelect.Uninstall(); } catch { }
+            HideOfflineBattlePopups();
+        }
+
+        public static void HideOfflineBattlePopups()
+        {
+            try
+            {
+                if (!SimpleSingletonProvider<UIManager>.hasInstance) return;
+                UIManager ui = SimpleSingletonProvider<UIManager>.inst;
+                if (ui == null) return;
+                FieldInfo f = typeof(UIManager).GetField("propUpWindows", BindingFlags.Instance | BindingFlags.Public);
+                if (f != null && f.GetValue(ui) is IEnumerable list)
+                {
+                    List<BaseWindow> toHide = new List<BaseWindow>();
+                    foreach (object o in list)
+                    {
+                        BaseWindow bw = o as BaseWindow;
+                        if (bw == null || bw.isDisposed || !bw.isShowing) continue;
+                        if (bw is RelicWindow || bw is LandRelicWindow || bw is LandShopWindow
+                            || bw is FightWindow || bw is LandFillingStationWindow
+                            || bw is BattleSelectMonsterWindow || bw is LoseCardWindow || bw is CardWindow)
+                        {
+                            toHide.Add(bw);
+                        }
+                    }
+                    for (int i = 0; i < toHide.Count; i++)
+                    {
+                        try { toHide[i].Hide(); } catch { }
+                    }
+                }
+            }
+            catch { }
         }
     }
 
@@ -1851,11 +1885,13 @@ namespace JxpdPve
         {
             PveLog.W("[abort] AbortAndReturnHome requested");
             Time.timeScale = 1f;
+            try { PveRelicReward.CancelAndHide(); PveRelicShop.Reset(); PveHeroSelect.Cancel(); PveManager.HideOfflineBattlePopups(); } catch { }
             try
             {
                 if (PveManager.Current != null)
                 {
                     await PveManager.Current.FinishGame(false);
+                    PveManager.HideOfflineBattlePopups();
                     return;
                 }
             }
@@ -1870,6 +1906,7 @@ namespace JxpdPve
                     await sm.LoadSceneAsync(SceneType.Home, "Home");
             }
             catch (Exception e) { PveLog.W("[abort] home load EX " + e.Message); }
+            PveManager.HideOfflineBattlePopups();
         }
 
         private void KickFrom(EntrySource source)

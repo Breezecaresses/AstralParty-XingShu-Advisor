@@ -14,7 +14,7 @@ namespace XingShu.OfflinePve.Plugin
     [XingShuPlugin(
         id: "xingshu.offline_pve",
         name: "星枢离线单机PVE",
-        version: "0.1.1",
+        version: "0.1.2",
         author: "XingShu Team",
         description: "零联网本地离线 82016 异变图书馆单机引擎（修复三选一权重/疾行再动/公平骰/退出还原/S2C递归保护）+ 仅限本地离线房生效的 AI 自博弈训练与轨迹采集。",
         category: "扩展玩法")]
@@ -22,7 +22,7 @@ namespace XingShu.OfflinePve.Plugin
     {
         public string Id => "xingshu.offline_pve";
         public string Name => "星枢离线单机PVE";
-        public string Version => "0.1.1";
+        public string Version => "0.1.2";
         public string Author => "XingShu Team";
         public string Description => "本地离线 82016 异变图书馆单机引擎与离线 AI 自博弈轨迹采集";
         public string Category => "扩展玩法";
@@ -72,7 +72,7 @@ namespace XingShu.OfflinePve.Plugin
                 IsActive = () => OfflineAiDriver.IsSafeLocalOfflineRoom(),
             });
 
-            context.LogInfo("[XingShu.OfflinePve] Initialized v0.1.1 (Engine " + context.EngineVersion + ", log=" + PveLog.Path + ")");
+            context.LogInfo("[XingShu.OfflinePve] Initialized v0.1.2 (Engine " + context.EngineVersion + ", log=" + PveLog.Path + ")");
         }
 
         public void Shutdown()

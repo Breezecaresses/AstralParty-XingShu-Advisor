@@ -86,7 +86,7 @@ namespace JxpdPve
         public static void Uninstall()
         {
             Active = false;
-            _pending = null;
+            Reset();
             try
             {
                 RPCMsgManager rpc = MonoSingletonProvider<NetManager>.inst.RPC;
@@ -98,7 +98,18 @@ namespace JxpdPve
 
         public static void Reset()
         {
+            Pending p = _pending;
+            if (p != null) p.Done = true;
             _pending = null;
+            try
+            {
+                if (SimpleSingletonProvider<UIManager>.hasInstance)
+                {
+                    LandRelicWindow w = SimpleSingletonProvider<UIManager>.inst.landRelic;
+                    if (w != null && w.isShowing) w.Hide();
+                }
+            }
+            catch { }
         }
 
         // Called by the local BuyRelicC2S RPC when LandRelicWindow Sure/Cancel is clicked.
@@ -171,7 +182,7 @@ namespace JxpdPve
                 }
 
                 int frames = 0;
-                while (!p.Done && frames < 3600) { await UniTask.DelayFrame(1); frames++; }
+                while (!p.Done && frames < 3600 && Active && PveRelicReward.IsInBattleScene()) { await UniTask.DelayFrame(1); frames++; }
                 try { if (SimpleSingletonProvider<UIManager>.inst.landRelic.isShowing)
                     SimpleSingletonProvider<UIManager>.inst.landRelic.Hide(); } catch { }
 

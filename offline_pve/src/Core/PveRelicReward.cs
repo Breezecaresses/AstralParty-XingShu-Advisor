@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Core;
 using Core.Net;
+using Core.Scene;
 using Core.Tutorial;
 using Core.Tutorial.Tools;
 using Cysharp.Threading.Tasks;
@@ -50,6 +51,7 @@ namespace JxpdPve
 
         private static SelectRelicC2SRPC _origSelect;
         private static bool _busy;
+        private static bool _clickReady;
         private static int _revealMapType = 4;
 
         private class Pending
@@ -64,13 +66,47 @@ namespace JxpdPve
             public List<int> Candidates = new List<int>();
             public int PickedId;
             public bool Done;
+            public bool Aborted;
+            public bool Selecting;
         }
 
         private static Pending _pending;
 
+        public static bool IsInBattleScene()
+        {
+            try
+            {
+                if (!PveCoop.Active || PveManager.Current == null) return false;
+                if (!SimpleSingletonProvider<SceneManager>.hasInstance) return false;
+                SceneManager sm = SimpleSingletonProvider<SceneManager>.inst;
+                if (sm == null || sm.currentType == null || sm.currentType.Value != SceneType.Battle) return false;
+                if (!SimpleSingletonProvider<GameLogicManager>.hasInstance) return false;
+                GameLogicManager glm = SimpleSingletonProvider<GameLogicManager>.inst;
+                if (glm == null || glm.battle == null || glm.battle.GetSelfPlayerData() == null) return false;
+                return true;
+            }
+            catch { return false; }
+        }
+
         public static bool IsReadyForClick
         {
-            get { return Active && _pending != null && !_pending.Done && _savedMapType >= 0; }
+            get
+            {
+                if (!Active || !_clickReady || _pending == null || _pending.Done || _pending.Aborted) return false;
+                if (!IsInBattleScene()) return false;
+                try
+                {
+                    RoomInfo room = SimpleSingletonProvider<GameLogicManager>.inst.room?.curRoomInfo;
+                    if (room == null || room.info == null || room.info.MapType == 10) return false;
+                }
+                catch { return false; }
+                return IsWindowShowing();
+            }
+        }
+
+        public static long PendingSn
+        {
+            get { return _pending != null ? _pending.Sn : 0L; }
         }
 
         public static long PendingPlayerId
@@ -81,6 +117,37 @@ namespace JxpdPve
         public static int PendingCandidateCount
         {
             get { return _pending != null ? _pending.Candidates.Count : 0; }
+        }
+
+        public static int PendingCandidateAt(int index)
+        {
+            Pending p = _pending;
+            if (p == null || p.Candidates == null || index < 0 || index >= p.Candidates.Count) return 0;
+            return p.Candidates[index];
+        }
+
+        public static void CancelAndHide()
+        {
+            _clickReady = false;
+            Pending p = _pending;
+            if (p != null)
+            {
+                p.Aborted = true;
+                p.Done = true;
+                try { OperationTimer.CancelOperatTimer(p.Sn); } catch { }
+            }
+            _pending = null;
+            _busy = false;
+            try
+            {
+                if (SimpleSingletonProvider<UIManager>.hasInstance)
+                {
+                    RelicWindow w = SimpleSingletonProvider<UIManager>.inst.relic;
+                    if (w != null && w.isShowing) w.Hide();
+                }
+            }
+            catch { }
+            try { RestoreMapType(); } catch { }
         }
 
         // ---------------- install / uninstall / reset ----------------
@@ -108,12 +175,11 @@ namespace JxpdPve
         public static void Uninstall()
         {
             Active = false;
-            _pending = null;
-            _busy = false;
+            CancelAndHide();
             try
             {
                 RPCMsgManager rpc = MonoSingletonProvider<NetManager>.inst.RPC;
-                if (_origSelect != null) rpc.SelectRelicC2S = _origSelect;
+                if (rpc != null && _origSelect != null) rpc.SelectRelicC2S = _origSelect;
             }
             catch (Exception e) { PveLog.W("[relic-reward] uninstall EX " + e.GetType().Name + " " + e.Message); }
             _origSelect = null;
@@ -121,8 +187,7 @@ namespace JxpdPve
 
         public static void Reset()
         {
-            _pending = null;
-            _busy = false;
+            CancelAndHide();
         }
 
         // ---------------- weights / quality ----------------
@@ -341,15 +406,21 @@ namespace JxpdPve
         private static async UniTask<int> Offer(long playerId, int lv, int supLv, int star, string source,
             bool allowReroll, List<int> fixedCandidates)
         {
-            while (_busy) await UniTask.DelayFrame(1);
+            while (_busy && Active && IsInBattleScene()) await UniTask.DelayFrame(1);
+            if (!Active || !IsInBattleScene())
+            {
+                PveLog.W("[relic-reward] offer " + source + " ignored: not in active battle");
+                return 0;
+            }
             _busy = true;
+            _clickReady = false;
             long prevFocus = PveCoop.ActivePlayerId;
             Pending p = null;
             try
             {
-                if (!Active)
+                if (!Active || !IsInBattleScene())
                 {
-                    PveLog.W("[relic-reward] offer " + source + " ignored: local SelectRelic RPC not installed");
+                    PveLog.W("[relic-reward] offer " + source + " ignored: local SelectRelic RPC not installed or battle ended");
                     return 0;
                 }
                 if (PveData.PD(playerId) == null)
@@ -391,9 +462,19 @@ namespace JxpdPve
                 int reShow = 0;
                 while (!p.Done)
                 {
+                    if (p.Aborted || !Active || !IsInBattleScene())
+                    {
+                        PveLog.W("[relic-reward] " + source + " " + playerId + ": battle exited -> cancelling chip offer");
+                        return 0;
+                    }
                     if (!IsWindowShowing())
                     {
-                        if (p.Done) break;
+                        if (p.Done || p.Aborted || !Active || !IsInBattleScene()) break;
+                        if (p.Selecting)
+                        {
+                            await UniTask.DelayFrame(1);
+                            continue;
+                        }
                         reShow++;
                         if (reShow > 3)
                         {
@@ -408,6 +489,7 @@ namespace JxpdPve
                     }
                     await UniTask.DelayFrame(1);
                 }
+                if (p.Aborted || p.PickedId == 0) return 0;
                 PveLog.W("[relic-reward] " + source + " picked chip " + p.PickedId + " " + PveRelics.Name(p.PickedId)
                     + " for " + playerId);
                 return p.PickedId;
@@ -419,11 +501,12 @@ namespace JxpdPve
             }
             finally
             {
+                _clickReady = false;
                 try { if (IsWindowShowing()) SimpleSingletonProvider<UIManager>.inst.relic.Hide(); } catch { }
                 try { RestoreMapType(); } catch { }
-                _pending = null;
+                if (ReferenceEquals(_pending, p)) _pending = null;
                 _busy = false;
-                if (prevFocus != 0 && prevFocus != playerId)
+                if (prevFocus != 0 && prevFocus != playerId && IsInBattleScene())
                     PveCoop.SetActivePlayer(prevFocus, "restore after chip choice");
             }
         }
@@ -472,6 +555,8 @@ namespace JxpdPve
 
         private static async UniTask<bool> ShowWindow(Pending p, bool firstShow)
         {
+            _clickReady = false;
+            if (p == null || p.Aborted || !Active || !IsInBattleScene()) return false;
             EnterShowMapType();
             try
             {
@@ -495,31 +580,45 @@ namespace JxpdPve
                 window.ShowRelicData(action, data);
                 for (int i = 0; i < 600; i++)
                 {
+                    if (p.Aborted || !Active || !IsInBattleScene()) return false;
                     if (window.isShowing) break;
                     await UniTask.DelayFrame(1);
                 }
-                if (!window.isShowing) return false;
+                if (!window.isShowing || p.Aborted || !Active || !IsInBattleScene()) return false;
                 // ShowRelicData is async void: its remainder (probability, list, and the
                 // OperationTimer call) runs after the window finishes initializing. Wait for
                 // that before flipping MapType, then cancel any timer that may have started
                 // (an OperationTimer timeout would auto-select the first candidate).
                 for (int i = 0; i < 600; i++)
                 {
+                    if (p.Aborted || !Active || !IsInBattleScene()) return false;
                     if (window.initialized) break;
                     await UniTask.DelayFrame(1);
                 }
                 await UniTask.DelayFrame(2);
+                if (!window.isShowing || p.Aborted || !Active || !IsInBattleScene()) return false;
                 // Click dispatch now routes through RelicLogic.RequestSelectRelicC2S -> local RPC.
                 EnterClickMapType();
                 await UniTask.DelayFrame(1);
+                if (!window.isShowing || p.Aborted || !Active || !IsInBattleScene()) return false;
                 OperationTimer.CancelOperatTimer(p.Sn);
                 EnableRerollButton(p);
+                UIRelicWindow ui = window.contentPane as UIRelicWindow;
+                if (ui == null || ui.isDisposed || ui.list_Relic == null || ui.list_Relic.numChildren <= 0)
+                {
+                    PveLog.W("[relic-reward] WARN window contentPane empty after ShowRelicData -> aborting show");
+                    return false;
+                }
+                try { ui.btn_Select.onClick.Release(); } catch { }
+                _clickReady = true;
                 PveLog.W("[relic-reward] window ready " + (firstShow ? "(first show)" : "(re-shown)")
-                    + "; waiting for the player's own chip click + 选择 (no auto-pick)");
+                    + "; MapType=" + _revealMapType + " items=" + ui.list_Relic.numChildren
+                    + " waiting for chip click + 选择");
                 return true;
             }
             catch (Exception e)
             {
+                _clickReady = false;
                 PveLog.W("[relic-reward] show EX " + e.GetType().Name + " " + e.Message);
                 return false;
             }
@@ -527,7 +626,7 @@ namespace JxpdPve
             {
                 // Even a failed show must not leave MapType flipped; Offer's finally also
                 // restores it defensively.
-                if (!IsWindowShowing()) RestoreMapType();
+                if (!_clickReady || !IsWindowShowing()) RestoreMapType();
             }
         }
 
@@ -578,6 +677,7 @@ namespace JxpdPve
         internal static void HandleSelect(long sn, int index)
         {
             if (!Active) { PveLog.W("[relic-reward] stale local SelectRelic call ignored"); return; }
+            _clickReady = false;
             HandleSelectAsync(sn, index).Forget();
         }
 
@@ -599,6 +699,7 @@ namespace JxpdPve
                     return;
                 }
                 int relicId = p.Candidates[index];
+                p.Selecting = true;
                 PveLog.W("[relic-reward] local RPC: SelectRelicC2S{Sn=" + sn + ", Idx=" + index + "}"
                     + " -> chip " + relicId + " " + PveRelics.Name(relicId) + " for " + p.PlayerId
                     + " (never sent)");
@@ -607,6 +708,7 @@ namespace JxpdPve
                 {
                     // Keep the offer open. Re-show with a new Sn so the official window's
                     // retained 选择 button is released and the player can pick again.
+                    p.Selecting = false;
                     PveLog.W("[relic-reward] grant of " + relicId + " failed; re-showing the same offer for another pick");
                     p.Sn = UIDGenerator.NextUID();
                     await ShowWindow(p, false);
@@ -633,6 +735,7 @@ namespace JxpdPve
         internal static void HandleReroll(long sn)
         {
             if (!Active) { PveLog.W("[relic-reward] stale local reroll ignored"); return; }
+            _clickReady = false;
             HandleRerollAsync(sn).Forget();
         }
 
@@ -664,11 +767,13 @@ namespace JxpdPve
                     await ShowWindow(p, false);
                     return;
                 }
+                p.Selecting = true;
                 await PveNurture.AddReroll(p.PlayerId, -1, "chip reroll (" + p.Source + ")");
                 List<int> cands = RollCandidates(p.PlayerId, p.SupLv, WeightsFor(UpgradePlan(), Mathf.Max(1, p.Star > 0 ? p.Star : p.Lv)),
                     p.Source + " reroll");
                 if (cands.Count == 0)
                 {
+                    p.Selecting = false;
                     PveLog.W("[relic-reward] reroll produced no candidate; keeping the current offer");
                     return;
                 }
@@ -678,6 +783,7 @@ namespace JxpdPve
                     + " consumption unverified -> consumed 1 and logged) newSn=" + p.Sn
                     + " candidates=[" + string.Join(",", cands) + "]");
                 await ShowWindow(p, false);
+                p.Selecting = false;
             }
             catch (Exception e)
             {
