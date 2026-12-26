@@ -109,6 +109,8 @@ $pureSources = @(
     (Join-Path $repoRoot "plugin\src\Engine\CombatAdvisorMath.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\MoveRouteScorer.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\TargetSelectScorer.cs"),
+    (Join-Path $repoRoot "plugin\src\Engine\MatchWinRateEstimator.cs"),
+    (Join-Path $repoRoot "plugin\src\Engine\BoardTurnAdvisor.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\TacticalEngine.cs"),
     $probeCs
 )

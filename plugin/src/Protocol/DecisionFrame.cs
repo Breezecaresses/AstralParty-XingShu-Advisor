@@ -15,6 +15,7 @@ namespace XingShu.Advisor.Protocol
         FightDefendDodge = 5,
         MoveDice = 6,
         TargetSelect = 7,
+        ForkRoute = 8,
     }
 
     public sealed class HeroSnapshot
@@ -26,11 +27,14 @@ namespace XingShu.Advisor.Protocol
         public int Atk;
         public int Def;
         public int Gold;
+        public int Level;
         public int ExtraMovePoint;
         public int SkillCd;
         public int RerollLeft;
         public int HandCount;
         public int HandLimit = 8;
+        public int CardUseTimes;
+        public int CardMaxUseCount = 1;
         public int[] OwnedChipIds = new int[0];
         public int[] HandCardIds = new int[0];
     }
@@ -73,6 +77,7 @@ namespace XingShu.Advisor.Protocol
         public int AuxInt3;          // monsterCount / flags (bit0=monster, bit1=hazard, bit2=ally, bit3=stoppable, bit4=fork)
         public float AuxFloat1;      // enemy HP or distance or extra metric
         public float AuxFloat2;      // enemy ATK or danger metric
+        public float AuxFloat3;      // 2-step next-turn lookahead utility
         public bool Enabled = true;
     }
 

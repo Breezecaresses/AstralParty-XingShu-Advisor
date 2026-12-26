@@ -31,6 +31,9 @@ namespace XingShu.Advisor.Tests
             Run("HeroSpecificCardSemanticsPowerOfKingVsBarricade", TestHeroSpecificCardSemantics);
             Run("TargetSelectHeroPoliciesNancyLianHaiqing", TestTargetSelectHeroPolicies);
             Run("PerHeroCoefficientsDifferentiateSameState", TestPerHeroDifferentiation);
+            Run("PostDiceForkRouteScoringAnd2StepLookahead", TestPostDiceForkRoute);
+            Run("OutOfRangeAndExhaustedCardPlayGating", TestOutOfRangeAndQuotaGating);
+            Run("MatchWinRateEstimatorPveAndPvpSignals", TestMatchWinRateEstimator);
             Run("JsonCodecSerializeAndSidecarReplyParse", TestJsonCodecAndSidecarReply);
             Run("UxGuardOverridesBadNeuralCombatChoice", TestUxGuardFusion);
             Run("DecisionRecorderPrivacyAndDedupe", TestDecisionRecorder);
@@ -462,6 +465,141 @@ namespace XingShu.Advisor.Tests
             var hOrb = resHanna.Ranked.Find(x => x.ItemId == 21001);
             Assert(mOrb.Score > hOrb.Score + 0.25, "梅加斯 must score 轨道炮 higher than 远野汉娜");
             Assert(resHanna.Top1.ItemId == 20005, "远野汉娜 must prefer 遥控骰子 over 轨道炮");
+        }
+
+        private static void TestPostDiceForkRoute()
+        {
+            // Verify 2-step lookahead breaks ties between identical 普通格 landings on realistic 6-tile branches
+            var adj = new Dictionary<int, List<int>>
+            {
+                [1] = new List<int> { 2, 3 },
+                [2] = new List<int> { 1, 4 }, [4] = new List<int> { 2, 6 }, [6] = new List<int> { 4, 8 }, [8] = new List<int> { 6, 10 }, [10] = new List<int> { 8, 12 }, [12] = new List<int> { 10, 14 }, [14] = new List<int> { 12 },
+                [3] = new List<int> { 1, 5 }, [5] = new List<int> { 3, 7 }, [7] = new List<int> { 5, 9 }, [9] = new List<int> { 7, 11 }, [11] = new List<int> { 9, 13 }, [13] = new List<int> { 11, 15 }, [15] = new List<int> { 13 },
+            };
+            Func<int, double> eval = id => (id == 4 || id == 8 || id == 12) ? 2.6 : ((id == 5 || id == 9 || id == 13) ? -1.4 : 0.3);
+            double lookLeft = MoveRouteScorer.ComputeNextTurnLookahead(adj, 2, 1, 0, eval);
+            double lookRight = MoveRouteScorer.ComputeNextTurnLookahead(adj, 3, 1, 0, eval);
+            Assert(lookLeft > lookRight + 1.0, $"Lookahead toward Relic ({lookLeft:0.2}) must beat Hazard ({lookRight:0.2})");
+
+            var forkFrame = new DecisionFrame
+            {
+                Kind = DecisionKind.ForkRoute,
+                Round = 2,
+                Signature = "FORK_TEST_1",
+                Self = new HeroSnapshot { HeroId = 125, Hp = 11, MaxHp = 11, Atk = 3, Def = 1, Gold = 16 },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "fork_landing", ItemId = 101, Label = "←左·普通格", Cost = 4, AuxInt3 = MoveRouteScorer.FlagHasHazard, AuxFloat3 = -0.5f, Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "fork_landing", ItemId = 102, Label = "→右·筹码格", Cost = 4, AuxInt3 = 0, AuxFloat3 = 1.2f, Enabled = true },
+                    new LegalAction { Index = 2, ActionType = "fork_landing", ItemId = 103, Label = "↑上·商店", Cost = 2, AuxInt3 = MoveRouteScorer.FlagPassThroughStop, AuxFloat3 = 0.8f, Enabled = true },
+                },
+            };
+            var res = TacticalEngine.Evaluate(forkFrame);
+            Assert(res.Top1 != null && res.Top1.ItemId == 102, "Expected Relic landing (102) Top1, got " + res.Top1?.Label);
+            Assert(res.Top1.Probability > 0.45, "Expected confident ForkRoute Top1 prob, got " + res.Top1.Probability);
+            var haz = res.Ranked.Find(x => x.ItemId == 101);
+            Assert(haz != null && haz.Badge == "高危避坑", "Hazard landing should be badged 高危避坑, got " + haz?.Badge);
+        }
+
+        private static void TestOutOfRangeAndQuotaGating()
+        {
+            // Exact reproduction of Screenshot 1: 摩西 (125) with 对怪板砖 (range 3) when 果冻护卫 is 4 tiles away -> IsPlayableNow=false!
+            var snap = new BoardTurnSnapshot
+            {
+                Round = 1,
+                IsPveMode = true,
+                IsMyTurn = true,
+                CanMoveNow = true,
+                CanUseSkillNow = true,
+                CanPlayAnyCardNow = true,
+                Signature = "MOSES_RANGE_GATE",
+                Self = new HeroSnapshot { HeroId = 125, HeroName = "摩西", Hp = 11, MaxHp = 11, Atk = 3, Def = 1, Gold = 16, SkillCd = 0, HandCount = 5, HandLimit = 8, CardUseTimes = 0, CardMaxUseCount = 1 },
+                HandCards = new List<BoardHandCardInfo>
+                {
+                    new BoardHandCardInfo { SlotIndex = 0, CardGuid = 501, CardId = 21013, Name = "对怪板砖", CardType = 3, Role = 3, IsPlayableNow = false },
+                    new BoardHandCardInfo { SlotIndex = 1, CardGuid = 502, CardId = 20014, Name = "汉堡", CardType = 3, Role = 4, IsPlayableNow = true },
+                },
+                Monsters = new List<BoardMonsterInfo>
+                {
+                    new BoardMonsterInfo { Name = "果冻护卫", Hp = 20, MaxHp = 20, Atk = 4, Def = 1, DistanceSteps = 4, CanCounter = true, MonsterTier = 2 },
+                },
+            };
+
+            var plan = BoardTurnAdvisor.Evaluate(snap);
+            Assert(plan.PlayableCardAdvices.Find(c => c.CardId == 21013) == null,
+                "Out-of-range 对怪板砖 (IsPlayableNow=false) MUST NOT be in PlayableCardAdvices");
+            var burger = plan.PlayableCardAdvices.Find(c => c.CardId == 20014);
+            Assert(burger != null && !burger.IsRecommended, "Full-HP 摩西 (11/11) should NOT be told to waste 汉堡");
+
+            // When CanPlayAnyCardNow=false (e.g. 出牌 1/1), ZERO hand cards may be recommended
+            snap.CanPlayAnyCardNow = false;
+            var quotaPlan = BoardTurnAdvisor.Evaluate(snap);
+            Assert(quotaPlan.PlayableCardAdvices.Count == 0, "Exhausted card play quota must yield 0 PlayableCardAdvices");
+        }
+
+        private static void TestMatchWinRateEstimator()
+        {
+            MatchWinRateEstimator.ResetMatchTracking(1001L);
+
+            // PVE strong squad vs struggling squad
+            var healthyPve = new BoardTurnSnapshot
+            {
+                Round = 5,
+                IsPveMode = true,
+                Difficulty = 1,
+                Self = new HeroSnapshot { HeroId = 122, Hp = 10, MaxHp = 10, Atk = 5, Def = 2, Gold = 18, HandCount = 6, OwnedChipIds = new[] { 50066, 50028 } },
+                Teammates = new List<BoardTeammateInfo>
+                {
+                    new BoardTeammateInfo { HeroId = 120, Hp = 9, MaxHp = 9, Atk = 4, Gold = 14, IsAlive = true },
+                    new BoardTeammateInfo { HeroId = 107, Hp = 9, MaxHp = 9, Atk = 2, Gold = 12, IsAlive = true },
+                    new BoardTeammateInfo { HeroId = 125, Hp = 11, MaxHp = 11, Atk = 4, Gold = 16, IsAlive = true },
+                },
+                Monsters = new List<BoardMonsterInfo>
+                {
+                    new BoardMonsterInfo { Name = "魔法茶壶", Hp = 8, MaxHp = 12, Atk = 3, Def = 1, DistanceSteps = 6 },
+                },
+            };
+            var crisisPve = new BoardTurnSnapshot
+            {
+                Round = 8,
+                IsPveMode = true,
+                Difficulty = 4,
+                Self = new HeroSnapshot { HeroId = 122, Hp = 2, MaxHp = 10, Atk = 2, Def = 0, Gold = 2, HandCount = 1 },
+                Teammates = new List<BoardTeammateInfo>
+                {
+                    new BoardTeammateInfo { HeroId = 120, Hp = 0, MaxHp = 9, Atk = 2, Gold = 2, IsAlive = false },
+                    new BoardTeammateInfo { HeroId = 107, Hp = 2, MaxHp = 9, Atk = 1, Gold = 1, IsAlive = true },
+                    new BoardTeammateInfo { HeroId = 125, Hp = 0, MaxHp = 11, Atk = 2, Gold = 0, IsAlive = false },
+                },
+                Monsters = new List<BoardMonsterInfo>
+                {
+                    new BoardMonsterInfo { Name = "Boss", Hp = 80, MaxHp = 80, Atk = 9, Def = 3, DistanceSteps = 2, MonsterTier = 1 },
+                    new BoardMonsterInfo { Name = "精英", Hp = 30, MaxHp = 30, Atk = 7, Def = 2, DistanceSteps = 3, MonsterTier = 2 },
+                },
+            };
+
+            var rHealthy = MatchWinRateEstimator.Evaluate(healthyPve, 1001L);
+            var rCrisis = MatchWinRateEstimator.Evaluate(crisisPve, 1002L);
+            Assert(rHealthy.IsPve && rHealthy.ModeLabel == "通关率", "PVE mode should report 通关率");
+            Assert(rHealthy.Percent > rCrisis.Percent + 35, $"Healthy PVE ({rHealthy.Percent}%) must far exceed crisis ({rCrisis.Percent}%)");
+            Assert(rHealthy.Percent >= 5 && rHealthy.Percent <= 97 && rCrisis.Percent >= 5, "Win rate must stay within [5, 97]");
+
+            // PVP leader vs trailing
+            var pvpLead = new BoardTurnSnapshot
+            {
+                Round = 8,
+                IsPveMode = false,
+                Self = new HeroSnapshot { HeroId = 101, Hp = 10, MaxHp = 10, Gold = 36, Level = 3, HandCount = 6 },
+                Teammates = new List<BoardTeammateInfo>
+                {
+                    new BoardTeammateInfo { HeroId = 102, Hp = 6, MaxHp = 9, Gold = 12, Level = 1, IsAlive = true },
+                    new BoardTeammateInfo { HeroId = 104, Hp = 5, MaxHp = 9, Gold = 10, Level = 1, IsAlive = true },
+                    new BoardTeammateInfo { HeroId = 106, Hp = 4, MaxHp = 10, Gold = 8, Level = 0, IsAlive = true },
+                },
+            };
+            var rPvp = MatchWinRateEstimator.Evaluate(pvpLead, 1003L);
+            Assert(!rPvp.IsPve && rPvp.ModeLabel == "胜率", "PVP mode should report 胜率");
+            Assert(rPvp.Percent >= 55, $"Dominant PVP leader should have >=55% win rate, got {rPvp.Percent}%");
         }
 
         private static void TestJsonCodecAndSidecarReply()

@@ -3,12 +3,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using Core;
 using Core.Scene;
 using Core.Unit;
 using FairyGUI;
 using GameLogic;
 using Tools;
 using UI;
+using UnityEngine;
 using XingShu.Advisor.Engine;
 using XingShu.Advisor.Protocol;
 
@@ -18,7 +20,11 @@ namespace XingShu.Advisor.Scanners
     {
         public DecisionFrame Frame;
         public GComponent HostPane;
+        public int WindowSortingOrder;
+        public bool IsWorldOverlayOnly;
         public readonly Dictionary<int, GObject> ActionTargets = new Dictionary<int, GObject>(12);
+        public readonly Dictionary<int, Vector3> WorldTargets = new Dictionary<int, Vector3>(12);
+        public readonly Dictionary<int, Vector3> ForkArrowTargets = new Dictionary<int, Vector3>(6);
     }
 
     public sealed class BoardTurnScanContext
@@ -30,10 +36,12 @@ namespace XingShu.Advisor.Scanners
     }
 
     /// <summary>
-    /// Strictly read-only public-state scanner for Astral Party modal decision windows
-    /// (Fight, Skill/Card Target Select, Chip 3-choose-1, Shop, Remote Dice)
-    /// AND live main-board turns (hand cards matched by CardGuid, skill readiness, move button,
-    /// monsters, teammates, and accurate 29-LandType 1..6 landing radar).
+    /// Strictly read-only public-state scanner for Astral Party:
+    ///   - Modal decision windows: Fight, Target Select (BattleSelectMonsterWindow / CardWindow / Skill),
+    ///     Chip 3-choose-1 (RelicWindow), Shop (LandShopWindow), Remote Dice (CardWindow).
+    ///   - Post-dice-roll fork / multi-destination landing selection (MoveArrowManager + RoadLineManager).
+    ///   - Live main-board turns: server-authoritative UsableCards &amp; play-count quota, CardGuid binding,
+    ///     29-LandType exact 1..6 landing radar with 2-step lookahead, monsters, and match win-rate telemetry.
     /// Enumerates UIManager.propUpWindows safely without ever calling lazy window getters.
     /// </summary>
     public static class GameStateReader
@@ -73,6 +81,9 @@ namespace XingShu.Advisor.Scanners
         private static readonly FieldInfo HandPanelCardListField =
             typeof(HandCardPanel).GetField("cardItemList", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
+        private static readonly FieldInfo RoadStopEffectsField =
+            typeof(RoadLineManager).GetField("stopEffects", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
         public static bool TryGetBattleContext(out GComponent battleRoot, out long roomId)
         {
             battleRoot = null;
@@ -108,7 +119,7 @@ namespace XingShu.Advisor.Scanners
             var self = logic.battle.GetSelfPlayerData();
             if (self == null || self.player == null) return null;
 
-            // Priority order: Fight -> Skill/Card Target Select -> Chip 3-choose-1 -> Shop -> Move Remote Dice
+            // Priority order: Fight -> Target Select -> Chip 3-choose-1 -> Shop -> Remote Dice -> Post-Dice Fork Route
             if (cfg.EnableCombatAdvisor)
             {
                 var fightWin = FindShownWindow<FightWindow>(uiMgr);
@@ -167,6 +178,10 @@ namespace XingShu.Advisor.Scanners
                     var ctx = TryScanMoveDiceWindow(logic, self, cardWin);
                     if (ctx != null) return ctx;
                 }
+
+                // Post-dice-roll fork / multi-destination landing selection!
+                var forkCtx = TryScanPostDiceForkRoute(logic, self, uiMgr);
+                if (forkCtx != null) return forkCtx;
             }
 
             return null;
@@ -193,15 +208,37 @@ namespace XingShu.Advisor.Scanners
                 && !handUi.com_Skill.btn_Skill.grayed;
             bool isMyTurn = curActorId == selfId || canMoveNow;
 
+            // Server-authoritative playable card gating (prevents out-of-range & exhausted play-count false recommendations!)
+            var usableCardIds = logic.action?.UsableCards;
+            long cardSn = logic.action != null ? logic.action.CardSN : 0L;
+            int cardUsed = self.Property?.cardUseTimes != null ? self.Property.cardUseTimes.Value : 0;
+            int cardMaxUse = self.Property?.CardMaxVailUseCount != null ? Math.Max(1, self.Property.CardMaxVailUseCount.Value) : 1;
+            bool canPlayAnyCardNow = isMyTurn && cardSn != 0L && (usableCardIds == null || usableCardIds.Count > 0);
+
+            bool isPveMode = false;
+            try
+            {
+                isPveMode = room != null && (room.IsPVE() || room.MapType == 4 || room.MapType == 6 || room.MapType == 10);
+            }
+            catch
+            {
+                isPveMode = room != null && (room.MapType == 4 || room.MapType == 6 || room.MapType == 10);
+            }
+
             var snap = new BoardTurnSnapshot
             {
                 Round = room != null ? room.Round : 1,
                 ModeId = room != null ? (int)room.MapType : 0,
+                Difficulty = room != null ? room.Difficulty : 0,
+                IsPveMode = isPveMode,
                 IsMyTurn = isMyTurn,
                 CanMoveNow = canMoveNow,
                 CanUseSkillNow = canUseSkillNow,
+                CanPlayAnyCardNow = canPlayAnyCardNow,
                 Self = ReadSelfHero(self),
             };
+            snap.Self.CardUseTimes = cardUsed;
+            snap.Self.CardMaxUseCount = cardMaxUse;
 
             var ctx = new BoardTurnScanContext
             {
@@ -219,8 +256,7 @@ namespace XingShu.Advisor.Scanners
                 ctx.NativeTargets["skill"] = handUi.com_Skill.btn_Skill;
             }
 
-            // Collect live UIHandCard_Button_Card controls strictly keyed by CardData.Guid!
-            // Scan container_Card children directly first (handles live fan ordering accurately), then fallback list.
+            // Collect live UIHandCard_Button_Card controls strictly keyed by CardData.Guid
             var handButtonsByGuid = new Dictionary<int, UIHandCard_Button_Card>(10);
             var handButtonsByCardIdFallback = new Dictionary<int, UIHandCard_Button_Card>(10);
             try
@@ -268,7 +304,34 @@ namespace XingShu.Advisor.Scanners
                             if (!string.IsNullOrEmpty(cmeta.Name)) cname = cmeta.Name;
                         }
 
-                        bool playable = isMyTurn && ctype != 1 && ctype != 2 && ctype != 4 && cd.Config.IsPlayable;
+                        UIHandCard_Button_Card matchedBtn = null;
+                        if (guid > 0 && handButtonsByGuid.TryGetValue(guid, out var byGuid))
+                        {
+                            matchedBtn = byGuid;
+                        }
+                        else if (handButtonsByCardIdFallback.TryGetValue(cid, out var byCid))
+                        {
+                            matchedBtn = byCid;
+                        }
+
+                        // Ground-truth playability: obey server UsableCards + CardSN (or button draggable flag!)
+                        bool playable = false;
+                        if (canPlayAnyCardNow && ctype != 1 && ctype != 2 && ctype != 4)
+                        {
+                            if (usableCardIds != null)
+                            {
+                                playable = usableCardIds.Contains(cid);
+                            }
+                            else if (matchedBtn != null)
+                            {
+                                playable = matchedBtn.draggable;
+                            }
+                            else
+                            {
+                                playable = cd.Config.IsPlayable && cardUsed < cardMaxUse;
+                            }
+                        }
+
                         snap.HandCards.Add(new BoardHandCardInfo
                         {
                             SlotIndex = i,
@@ -282,15 +345,6 @@ namespace XingShu.Advisor.Scanners
                             IsPlayableNow = playable,
                         });
 
-                        UIHandCard_Button_Card matchedBtn = null;
-                        if (guid > 0 && handButtonsByGuid.TryGetValue(guid, out var byGuid))
-                        {
-                            matchedBtn = byGuid;
-                        }
-                        else if (handButtonsByCardIdFallback.TryGetValue(cid, out var byCid))
-                        {
-                            matchedBtn = byCid;
-                        }
                         if (matchedBtn != null)
                         {
                             if (guid > 0) ctx.NativeTargets["guid:" + guid] = matchedBtn;
@@ -309,7 +363,7 @@ namespace XingShu.Advisor.Scanners
                 ? ComputeBfsDistances(adj, standLand.Id, 24)
                 : new Dictionary<int, int>();
 
-            // Collect live monsters, teammates, and active actor name (zero PII — hero/monster names only)
+            // Collect live monsters, teammates, and active actor name (zero PII)
             var monsterByLand = new Dictionary<int, (float hp, float atk)>();
             var allyLands = new HashSet<int>();
             var hazardLands = CollectHazardLands(battle);
@@ -360,6 +414,7 @@ namespace XingShu.Advisor.Scanners
                             ? p.player.Hero.HeroId
                             : (p.player.characterConfig != null ? p.player.characterConfig.Id : 0);
                         int allyAtk = p.Property?.ATK != null ? p.Property.ATK.Value : 1;
+                        int allyLv = p.Property?.level != null ? p.Property.level.Value : p.player.Level;
                         snap.Teammates.Add(new BoardTeammateInfo
                         {
                             HeroId = hid,
@@ -368,6 +423,7 @@ namespace XingShu.Advisor.Scanners
                             MaxHp = Math.Max(1, maxHp),
                             Atk = allyAtk,
                             Gold = p.Property?.gold != null ? p.Property.gold.Value : 0,
+                            Level = allyLv,
                             HandCount = p.cardContainer?._HandCards != null ? p.cardContainer._HandCards.Count : 0,
                             IsAlive = alive,
                         });
@@ -375,13 +431,16 @@ namespace XingShu.Advisor.Scanners
                 }
             }
 
-            // Compute 1..6 normal dice landing outlook using exact land.LandType!
+            if (snap.Monsters.Count > 0) snap.IsPveMode = true;
+
+            // Compute 1..6 normal dice landing outlook using exact land.LandType + 2-step lookahead!
             if (standLand != null && adj.Count > 0 && landMgr?.NodeDict != null)
             {
                 List<int> firstForward = ResolveFirstForward(self, standLand);
                 int extraMove = snap.Self.ExtraMovePoint;
                 int maxEff = Math.Max(6, 6 + extraMove);
                 var byStep = MoveRouteScorer.EnumerateReachableByStep(adj, standLand.Id, firstForward, Math.Min(16, maxEff));
+                Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, snap.Self, snap.Round);
 
                 for (int face = 1; face <= 6; face++)
                 {
@@ -390,6 +449,7 @@ namespace XingShu.Advisor.Scanners
                     int bestLand = -1;
                     int bestFlags = 0;
                     float bestMHp = 0f, bestMAtk = 0f;
+                    float bestLookahead = 0f;
                     double bestUtil = double.NegativeInfinity;
 
                     if (byStep.TryGetValue(eff, out var dests) && dests != null && dests.Count > 0)
@@ -411,7 +471,8 @@ namespace XingShu.Advisor.Scanners
                             if (hazardLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasHazard;
                             if (allyLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasAlly;
 
-                            double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, snap.Self, snap.Round, out _, face);
+                            double look = MoveRouteScorer.ComputeNextTurnLookahead(adj, lid, standLand.Id, extraMove, baseTileEval);
+                            double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, snap.Self, snap.Round, out _, face) + look * 0.25;
                             if (u > bestUtil)
                             {
                                 bestUtil = u;
@@ -420,6 +481,7 @@ namespace XingShu.Advisor.Scanners
                                 bestFlags = flags;
                                 bestMHp = mHp;
                                 bestMAtk = mAtk;
+                                bestLookahead = (float)look;
                             }
                         }
                     }
@@ -433,6 +495,7 @@ namespace XingShu.Advisor.Scanners
                         Flags = bestFlags,
                         MonsterHp = bestMHp,
                         MonsterAtk = bestMAtk,
+                        LookaheadUtility = bestLookahead,
                     });
                 }
             }
@@ -440,19 +503,340 @@ namespace XingShu.Advisor.Scanners
             var sig = new StringBuilder("BOARD|");
             sig.Append(snap.Round).Append('|').Append(isMyTurn ? 1 : 0).Append('|')
                .Append(canMoveNow ? 1 : 0).Append('|').Append(canUseSkillNow ? 1 : 0).Append('|')
+               .Append(canPlayAnyCardNow ? 1 : 0).Append('|').Append(cardUsed).Append('/').Append(cardMaxUse).Append('|')
                .Append(snap.Self.HeroId).Append('|')
                .Append(snap.Self.Hp).Append('/').Append(snap.Self.MaxHp).Append('|')
-               .Append(snap.Self.Atk).Append('|').Append(snap.Self.Gold).Append('|')
+               .Append(snap.Self.Atk).Append('|').Append(snap.Self.Gold).Append('|').Append(snap.Self.Level).Append('|')
                .Append(snap.Self.HandCount).Append('|')
                .Append(standLand != null ? standLand.Id : -1).Append('|')
                .Append(snap.Monsters.Count).Append('|').Append(curActorId);
             for (int i = 0; i < snap.HandCards.Count; i++)
             {
-                sig.Append(',').Append(snap.HandCards[i].CardGuid);
+                sig.Append(',').Append(snap.HandCards[i].CardGuid).Append(':').Append(snap.HandCards[i].IsPlayableNow ? '1' : '0');
             }
             snap.Signature = sig.ToString();
 
             return ctx;
+        }
+
+        /// <summary>
+        /// Scans post-dice-roll fork / multi-destination landing choices after the player clicks Move and rolls!
+        /// Reads live MoveArrowManager fork arrows + RoadLineManager stop terminals + pass-through stoppable
+        /// tiles (Shop/Relic/Gift/etc.), computes 2-step next-turn lookahead and screen-space direction tags,
+        /// and supplies 3D world coordinates for direct board-tile waypoint stickers.
+        /// </summary>
+        private static ScanContext TryScanPostDiceForkRoute(GameLogicManager logic, BattlePlayerData self, UIManager uiMgr)
+        {
+            if (logic.battle == null || self?.player == null) return null;
+            if (logic.battle.curPlayerId != self.player.Id) return null;
+
+            var selfChar = self.CharacterInst;
+            var standLand = selfChar?.standLand;
+            if (selfChar == null || standLand == null) return null;
+            int remainSteps = selfChar.canStep;
+            if (remainSteps <= 0) return null;
+
+            var arrowMgr = SimpleSingletonProvider<MoveArrowManager>.inst;
+            bool isFork = arrowMgr != null && arrowMgr.IsSelectDir() && arrowMgr.ArrowPool != null && arrowMgr.ArrowPool.Count > 0;
+
+            var roadMgr = SimpleSingletonProvider<RoadLineManager>.inst;
+            var stopTerminals = new List<int>(8);
+            try
+            {
+                if (roadMgr != null && RoadStopEffectsField?.GetValue(roadMgr) is IList stops)
+                {
+                    for (int i = 0; i < stops.Count; i++)
+                    {
+                        if (stops[i] is StopEffectData sd && sd.Terminal >= 0 && !stopTerminals.Contains(sd.Terminal))
+                        {
+                            stopTerminals.Add(sd.Terminal);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // Only show post-dice landing recommendations when there is an active fork OR multiple destinations!
+            if (!isFork && stopTerminals.Count < 2) return null;
+
+            var landMgr = SimpleSingletonProvider<LandManager>.inst;
+            var battleUi = logic.battle?.battleInfo?.UIObject;
+            if (landMgr?.NodeDict == null || battleUi == null || battleUi.isDisposed) return null;
+
+            var adj = BuildAdjacency(landMgr);
+            var monsterByLand = new Dictionary<int, (float hp, float atk)>();
+            var allyLands = new HashSet<int>();
+            var hazardLands = CollectHazardLands(logic.battle);
+            long selfId = self.player.Id;
+
+            if (logic.battle.PlayerDatas != null)
+            {
+                for (int i = 0; i < logic.battle.PlayerDatas.Count; i++)
+                {
+                    var p = logic.battle.PlayerDatas[i];
+                    if (p?.player == null || p.Property?.HP == null || p.Property.HP.Value <= 0) continue;
+                    int nid = p.CharacterInst?.standLand != null ? p.CharacterInst.standLand.Id : p.player.NodeId;
+                    if (nid < 0) continue;
+                    if (p.characterType == CharacterType.Monster)
+                    {
+                        monsterByLand[nid] = (p.Property.HP.Value, p.Property.ATK != null ? p.Property.ATK.Value : 2f);
+                    }
+                    else if (p.characterType == CharacterType.Hero && p.player.Id != selfId)
+                    {
+                        allyLands.Add(nid);
+                    }
+                }
+            }
+
+            // Map active fork arrows by EndLandId
+            var arrowPosByFirstStep = new Dictionary<int, Vector3>(4);
+            var arrowFirstSteps = new List<int>(4);
+            if (isFork && arrowMgr?.ArrowPool != null)
+            {
+                for (int i = 0; i < arrowMgr.ArrowPool.Count; i++)
+                {
+                    var ar = arrowMgr.ArrowPool[i];
+                    if (ar != null && ar.gameObject != null && ar.gameObject.activeInHierarchy && ar.EndLandId >= 0)
+                    {
+                        if (!arrowPosByFirstStep.ContainsKey(ar.EndLandId))
+                        {
+                            arrowPosByFirstStep[ar.EndLandId] = ar.transform.position;
+                            arrowFirstSteps.Add(ar.EndLandId);
+                        }
+                    }
+                }
+            }
+
+            // Candidate destinations: terminal landId -> (firstStepId, prevBeforeLandId, steps, isPassThroughStop, passMonster, passHazard)
+            var candidates = new Dictionary<int, (int firstStep, int prevLand, int steps, bool passStop, bool passMon, bool passHaz)>(12);
+
+            // 1) Read exact paths from RoadLineManager for every native stop terminal
+            if (roadMgr != null && stopTerminals.Count > 0)
+            {
+                for (int i = 0; i < stopTerminals.Count; i++)
+                {
+                    int termId = stopTerminals[i];
+                    List<RoadLineData> paths = null;
+                    try { paths = roadMgr.GetTargetPathsByTerminal(termId); } catch { }
+
+                    int firstStep = -1;
+                    int prevLand = standLand.Id;
+                    bool passMon = false;
+                    bool passHaz = false;
+
+                    if (paths != null && paths.Count > 0)
+                    {
+                        // Walk root-to-terminal chain across PreLines if needed
+                        var fullPath = FlattenRoadPath(paths[0]);
+                        if (fullPath.Count >= 2)
+                        {
+                            firstStep = fullPath[1];
+                            prevLand = fullPath[fullPath.Count - 2];
+                            for (int p = 1; p < fullPath.Count - 1; p++)
+                            {
+                                int midId = fullPath[p];
+                                if (monsterByLand.ContainsKey(midId)) passMon = true;
+                                if (hazardLands.Contains(midId)) passHaz = true;
+                                // Also record pass-through stoppable tiles (Shop/Relic/Gift) as reachable choices!
+                                if (landMgr.NodeDict.TryGetValue(midId, out UnitLand midLand) && midLand != null && midLand.IsNeedStop())
+                                {
+                                    if (!candidates.ContainsKey(midId))
+                                    {
+                                        candidates[midId] = (firstStep, fullPath[p - 1], p, true, passMon, passHaz);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (!candidates.ContainsKey(termId))
+                    {
+                        candidates[termId] = (firstStep, prevLand, remainSteps, false, passMon, passHaz);
+                    }
+                }
+            }
+
+            // 2) Fallback: if native RoadLineManager hasn't populated terminals yet on the opening fork frame,
+            //    compute exact destinations per active fork arrow via BFS!
+            if (candidates.Count == 0 && arrowFirstSteps.Count > 0)
+            {
+                for (int a = 0; a < arrowFirstSteps.Count; a++)
+                {
+                    int fs = arrowFirstSteps[a];
+                    if (remainSteps == 1)
+                    {
+                        candidates[fs] = (fs, standLand.Id, 1, false, false, false);
+                    }
+                    else
+                    {
+                        var byStep = MoveRouteScorer.EnumerateReachableByStep(adj, standLand.Id, new[] { fs }, remainSteps);
+                        if (byStep.TryGetValue(remainSteps, out var dests))
+                        {
+                            for (int d = 0; d < dests.Count; d++)
+                            {
+                                int lid = dests[d];
+                                if (!candidates.ContainsKey(lid))
+                                {
+                                    candidates[lid] = (fs, standLand.Id, remainSteps, false, false, false);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (candidates.Count == 0) return null;
+
+            var frame = CreateBaseFrame(logic, self, DecisionKind.ForkRoute);
+            var ctx = new ScanContext
+            {
+                Frame = frame,
+                HostPane = battleUi,
+                WindowSortingOrder = 40,
+                IsWorldOverlayOnly = true,
+            };
+
+            Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, frame.Self, frame.Round);
+            var sig = new StringBuilder("FORK|");
+            sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
+               .Append(standLand.Id).Append('|').Append(remainSteps).Append('|')
+               .Append(frame.Self.Hp).Append('|').Append(frame.Self.Gold).Append('|');
+
+            int slot = 0;
+            foreach (var kv in candidates)
+            {
+                int landId = kv.Key;
+                var info = kv.Value;
+                if (!landMgr.NodeDict.TryGetValue(landId, out UnitLand land) || land == null) continue;
+
+                string tileName = ResolveLandName(land);
+                string dirPrefix = "";
+                if (info.firstStep >= 0 && landMgr.NodeDict.TryGetValue(info.firstStep, out UnitLand fsLand) && fsLand != null)
+                {
+                    dirPrefix = ComputeScreenDirectionPrefix(standLand.transform.position, fsLand.transform.position);
+                }
+
+                int flags = 0;
+                if (info.passStop) flags |= MoveRouteScorer.FlagPassThroughStop | MoveRouteScorer.FlagStoppable;
+                if (info.passMon) flags |= MoveRouteScorer.FlagPassMonster;
+                if (info.passHaz) flags |= MoveRouteScorer.FlagPassHazard;
+                float mHp = 0f, mAtk = 0f;
+                if (monsterByLand.TryGetValue(landId, out var m))
+                {
+                    flags |= MoveRouteScorer.FlagHasMonster;
+                    mHp = m.hp;
+                    mAtk = m.atk;
+                }
+                if (hazardLands.Contains(landId)) flags |= MoveRouteScorer.FlagHasHazard;
+                if (allyLands.Contains(landId)) flags |= MoveRouteScorer.FlagHasAlly;
+
+                double look = MoveRouteScorer.ComputeNextTurnLookahead(adj, landId, info.prevLand, frame.Self.ExtraMovePoint, baseTileEval);
+                string label = string.IsNullOrEmpty(dirPrefix) ? tileName : $"{dirPrefix}·{tileName}";
+
+                frame.Actions.Add(new LegalAction
+                {
+                    Index = slot,
+                    ActionType = "fork_landing",
+                    ItemId = landId,
+                    Label = label,
+                    Cost = info.steps,
+                    Quality = info.passStop ? 1 : 0,
+                    AuxInt1 = info.firstStep,
+                    AuxInt2 = (int)land.LandType,
+                    AuxInt3 = flags,
+                    AuxFloat1 = mHp,
+                    AuxFloat2 = mAtk,
+                    AuxFloat3 = (float)look,
+                    Enabled = true,
+                });
+
+                ctx.WorldTargets[slot] = land.transform.position;
+                if (info.firstStep >= 0 && arrowPosByFirstStep.TryGetValue(info.firstStep, out Vector3 arPos))
+                {
+                    ctx.ForkArrowTargets[slot] = arPos;
+                }
+
+                sig.Append(landId).Append(':').Append(info.firstStep).Append(',');
+                slot++;
+            }
+
+            if (frame.Actions.Count == 0) return null;
+            frame.Signature = sig.ToString();
+            return ctx;
+        }
+
+        private static List<int> FlattenRoadPath(RoadLineData leaf)
+        {
+            var stack = new Stack<RoadLineData>();
+            var cur = leaf;
+            int guard = 0;
+            while (cur != null && guard++ < 16)
+            {
+                stack.Push(cur);
+                cur = cur.PreLines;
+            }
+            var full = new List<int>(16);
+            while (stack.Count > 0)
+            {
+                var seg = stack.Pop();
+                if (seg?.Path == null) continue;
+                for (int i = 0; i < seg.Path.Count; i++)
+                {
+                    int id = seg.Path[i];
+                    if (full.Count == 0 || full[full.Count - 1] != id) full.Add(id);
+                }
+            }
+            return full;
+        }
+
+        private static string ComputeScreenDirectionPrefix(Vector3 fromWorld, Vector3 toWorld)
+        {
+            try
+            {
+                var cam = BattleSceneController.inst != null ? BattleSceneController.inst.mainCamera : Camera.main;
+                if (cam == null) return "";
+                Vector3 a = cam.WorldToScreenPoint(fromWorld);
+                Vector3 b = cam.WorldToScreenPoint(toWorld);
+                float dx = b.x - a.x;
+                float dy = b.y - a.y;
+                if (dx * dx + dy * dy < 16f) return "";
+                if (Math.Abs(dx) >= Math.Abs(dy)) return dx < 0 ? "←左" : "→右";
+                return dy > 0 ? "↑上" : "↓下";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        private static Func<int, double> CreateTileQuickEvaluator(
+            LandManager landMgr,
+            Dictionary<int, (float hp, float atk)> monsterByLand,
+            HashSet<int> hazardLands,
+            HashSet<int> allyLands,
+            HeroSnapshot self,
+            int round)
+        {
+            var cache = new Dictionary<int, double>(64);
+            return landId =>
+            {
+                if (cache.TryGetValue(landId, out double cached)) return cached;
+                landMgr.NodeDict.TryGetValue(landId, out UnitLand land);
+                string tileName = ResolveLandName(land);
+                int flags = 0;
+                float mHp = 0f, mAtk = 0f;
+                if (monsterByLand.TryGetValue(landId, out var m))
+                {
+                    flags |= MoveRouteScorer.FlagHasMonster;
+                    mHp = m.hp;
+                    mAtk = m.atk;
+                }
+                if (hazardLands.Contains(landId)) flags |= MoveRouteScorer.FlagHasHazard;
+                if (allyLands.Contains(landId)) flags |= MoveRouteScorer.FlagHasAlly;
+                double v = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, self, round + 1, out _);
+                cache[landId] = v;
+                return v;
+            };
         }
 
         private static void RegisterHandButton(
@@ -467,10 +851,6 @@ namespace XingShu.Advisor.Scanners
             if (cid > 0 && !byCardId.ContainsKey(cid)) byCardId[cid] = btn;
         }
 
-        /// <summary>
-        /// Scans BattleSelectMonsterWindow (opened by hero skills like 南希露远程侵入, effect cards like 轨道炮,
-        /// and MonsterPursuit) and populates exact target stats, monster tier, counter flag, and BFS distance.
-        /// </summary>
         private static ScanContext TryScanSelectMonsterWindow(GameLogicManager logic, BattlePlayerData self, BattleSelectMonsterWindow win)
         {
             var ui = win.contentPane as UIBattleSelectMonsterWindow;
@@ -485,7 +865,7 @@ namespace XingShu.Advisor.Scanners
                 : new Dictionary<int, int>();
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.TargetSelect);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui };
+            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
             var sig = new StringBuilder("TGT_MON|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
                .Append(frame.Self.Hp).Append('|').Append(frame.Self.Atk).Append('|');
@@ -496,7 +876,6 @@ namespace XingShu.Advisor.Scanners
             {
                 var item = ui.list_Monster.GetChildAt(i) as UIButton_MonsterItem;
                 if (item == null || item.isDisposed || !item.visible) continue;
-                // Skip summon destruction items (attr.visible == false)
                 if (item.attr != null && !item.attr.visible) continue;
 
                 long pid = 0L;
@@ -548,10 +927,6 @@ namespace XingShu.Advisor.Scanners
             return ctx;
         }
 
-        /// <summary>
-        /// Scans CardWindow player-target selection (com_UseCard.type.selectedIndex == 1) where
-        /// UIBattleInfo_Button_PlayerInfo avatar cards are reparented onto UICardWindow.
-        /// </summary>
         private static ScanContext TryScanCardPlayerTarget(GameLogicManager logic, BattlePlayerData self, CardWindow win)
         {
             var ui = win.contentPane as UICardWindow;
@@ -577,13 +952,9 @@ namespace XingShu.Advisor.Scanners
                 }
             }
             if (buttons.Count == 0) return null;
-            return BuildPlayerTargetContext(logic, self, ui, buttons, "TGT_CARD|");
+            return BuildPlayerTargetContext(logic, self, ui, win.sortingOrder, buttons, "TGT_CARD|");
         }
 
-        /// <summary>
-        /// Scans active skill player-target selection directly on BattleInfoPanel (CHOOSETARGET_SKILL)
-        /// for ally-buff / heal / support heroes (恋, 璐璐, 多萝西, 樱羽艾玛, 姬梦朝, 照, 阿尔, 吉尔).
-        /// </summary>
         private static ScanContext TryScanSkillPlayerTargetOnBoard(GameLogicManager logic, BattlePlayerData self)
         {
             if (logic.action == null || logic.action.playerAction != PlayerActionEnum.CHOOSETARGET_SKILL) return null;
@@ -602,13 +973,14 @@ namespace XingShu.Advisor.Scanners
                 }
             }
             if (buttons.Count == 0) return null;
-            return BuildPlayerTargetContext(logic, self, battleUi, buttons, "TGT_SKILL|");
+            return BuildPlayerTargetContext(logic, self, battleUi, 100, buttons, "TGT_SKILL|");
         }
 
         private static ScanContext BuildPlayerTargetContext(
             GameLogicManager logic,
             BattlePlayerData self,
             GComponent hostPane,
+            int sortingOrder,
             List<UIBattleInfo_Button_PlayerInfo> buttons,
             string sigPrefix)
         {
@@ -620,7 +992,7 @@ namespace XingShu.Advisor.Scanners
                 : new Dictionary<int, int>();
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.TargetSelect);
-            var ctx = new ScanContext { Frame = frame, HostPane = hostPane };
+            var ctx = new ScanContext { Frame = frame, HostPane = hostPane, WindowSortingOrder = sortingOrder };
             var sig = new StringBuilder(sigPrefix);
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|');
 
@@ -865,7 +1237,7 @@ namespace XingShu.Advisor.Scanners
                 Round = room != null ? room.Round : 0,
                 ModeId = room != null ? (int)room.MapType : 0,
                 ArenaId = ReadOptionalInt(room?.info, "ArenaId", "MapId", "Map"),
-                Difficulty = ReadOptionalInt(room?.info, "Difficulty"),
+                Difficulty = room != null ? room.Difficulty : ReadOptionalInt(room?.info, "Difficulty"),
                 TimestampMs = (long)(DateTime.UtcNow - UnixEpochUtc).TotalMilliseconds,
                 Self = ReadSelfHero(self),
             };
@@ -915,9 +1287,12 @@ namespace XingShu.Advisor.Scanners
                 snap.Atk = prop.ATK != null ? prop.ATK.Value : 0;
                 snap.Def = prop.DEF != null ? prop.DEF.Value : 0;
                 snap.Gold = prop.gold != null ? prop.gold.Value : 0;
+                snap.Level = prop.level != null ? prop.level.Value : self.player.Level;
                 snap.ExtraMovePoint = prop.ExtraMovePoint;
                 snap.SkillCd = prop.activeSkillCD != null ? prop.activeSkillCD.Value : self.SkillCD;
                 snap.RerollLeft = prop.reRelicCount != null ? prop.reRelicCount.Value : 0;
+                snap.CardUseTimes = prop.cardUseTimes != null ? prop.cardUseTimes.Value : 0;
+                snap.CardMaxUseCount = prop.CardMaxVailUseCount != null ? Math.Max(1, prop.CardMaxVailUseCount.Value) : 1;
             }
 
             var ownedChips = new List<int>(8);
@@ -975,7 +1350,7 @@ namespace XingShu.Advisor.Scanners
             if (relicIds.Count == 0) return null;
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.ChipSelect);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui };
+            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
             var sig = new StringBuilder("CHIP|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|').Append(frame.Self.RerollLeft).Append('|');
 
@@ -1041,10 +1416,19 @@ namespace XingShu.Advisor.Scanners
                 foreach (object s in soldEnum) soldList.Add(s is bool b && b);
             }
 
+            // Index live UILandShop_Button_Card controls strictly by btn.data (exact slot index!)
+            var shopBtnByIndex = new Dictionary<int, UILandShop_Button_Card>(goods.Count);
+            for (int c = 0; c < ui.list_Card.numChildren; c++)
+            {
+                if (ui.list_Card.GetChildAt(c) is UILandShop_Button_Card sb && !sb.isDisposed && sb.data is int idx)
+                {
+                    shopBtnByIndex[idx] = sb;
+                }
+            }
             var itemList = ShopCardItemsField?.GetValue(win) as IList;
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.ShopBuy);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui };
+            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
             var sig = new StringBuilder("SHOP|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
                .Append(frame.Self.Gold).Append('|').Append(frame.Self.HandCount).Append('|');
@@ -1056,7 +1440,17 @@ namespace XingShu.Advisor.Scanners
                 int cardId = ReadTupleInt(tuple, "Item1");
                 int price = ReadTupleInt(tuple, "Item2");
                 if (cardId <= 0) continue;
-                bool isSold = i < soldList.Count && soldList[i];
+
+                UILandShop_Button_Card targetBtn = null;
+                if (!shopBtnByIndex.TryGetValue(i, out targetBtn))
+                {
+                    if (itemList != null && i < itemList.Count) targetBtn = itemList[i] as UILandShop_Button_Card;
+                    else if (i < ui.list_Card.numChildren) targetBtn = ui.list_Card.GetChildAt(i) as UILandShop_Button_Card;
+                }
+
+                // Check BOTH alreadyCards and live button isSold controller (updated immediately on purchase!)
+                bool isSold = (i < soldList.Count && soldList[i])
+                    || (targetBtn != null && targetBtn.isSold != null && targetBtn.isSold.selectedIndex == 1);
 
                 int cardType = 0;
                 try
@@ -1077,10 +1471,7 @@ namespace XingShu.Advisor.Scanners
                     Enabled = !isSold,
                 });
 
-                GObject target = null;
-                if (itemList != null && i < itemList.Count) target = itemList[i] as GObject;
-                else if (i < ui.list_Card.numChildren) target = ui.list_Card.GetChildAt(i);
-                if (target != null) ctx.ActionTargets[i] = target;
+                if (targetBtn != null) ctx.ActionTargets[i] = targetBtn;
 
                 sig.Append(cardId).Append(':').Append(price).Append(':').Append(isSold ? '1' : '0').Append(',');
             }
@@ -1148,7 +1539,7 @@ namespace XingShu.Advisor.Scanners
             {
                 var frame = CreateBaseFrame(logic, self, DecisionKind.FightChallenge);
                 frame.Fight = ft;
-                var ctx = new ScanContext { Frame = frame, HostPane = ui };
+                var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
                 frame.Actions.Add(new LegalAction { Index = 0, ActionType = "challenge", Label = "发起挑战", Enabled = true });
                 frame.Actions.Add(new LegalAction { Index = 1, ActionType = "skip_challenge", Label = "跳过战斗", Enabled = true });
                 if (ui.com_LaunchPK.btn_PK != null) ctx.ActionTargets[0] = ui.com_LaunchPK.btn_PK;
@@ -1168,7 +1559,7 @@ namespace XingShu.Advisor.Scanners
 
                 var frame = CreateBaseFrame(logic, self, DecisionKind.FightDefendDodge);
                 frame.Fight = ft;
-                var ctx = new ScanContext { Frame = frame, HostPane = ui };
+                var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
                 frame.Actions.Add(new LegalAction { Index = 0, ActionType = "defend", Label = "防御", Enabled = defVis });
                 frame.Actions.Add(new LegalAction { Index = 1, ActionType = "dodge", Label = "闪避", Enabled = ft.DodgeAvailable });
                 if (defVis) ctx.ActionTargets[0] = ui.btn_Defend;
@@ -1187,7 +1578,7 @@ namespace XingShu.Advisor.Scanners
 
                 var frame = CreateBaseFrame(logic, self, DecisionKind.FightCard);
                 frame.Fight = ft;
-                var ctx = new ScanContext { Frame = frame, HostPane = ui };
+                var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
                 var sig = new StringBuilder(isAttacker ? "FCARD_A|" : "FCARD_D|");
                 sig.Append(frame.Self.HeroId).Append('|').Append(ft.ResidueCost).Append('|').Append(ft.RevealedAttackerDie).Append('|');
 
@@ -1290,7 +1681,8 @@ namespace XingShu.Advisor.Scanners
             var byStep = MoveRouteScorer.EnumerateReachableByStep(adj, standLand.Id, firstForward, maxDice);
 
             var frame = CreateBaseFrame(logic, self, DecisionKind.MoveDice);
-            var ctx = new ScanContext { Frame = frame, HostPane = ui };
+            var ctx = new ScanContext { Frame = frame, HostPane = ui, WindowSortingOrder = win.sortingOrder };
+            Func<int, double> baseTileEval = CreateTileQuickEvaluator(landMgr, monsterByLand, hazardLands, allyLands, frame.Self, frame.Round);
             var sig = new StringBuilder("MOVE|");
             sig.Append(frame.Round).Append('|').Append(frame.Self.HeroId).Append('|')
                .Append(standLand.Id).Append('|').Append(maxDice).Append('|')
@@ -1304,6 +1696,7 @@ namespace XingShu.Advisor.Scanners
                 int bestTileType = 0;
                 int bestFlags = 0;
                 float bestMHp = 0f, bestMAtk = 0f;
+                float bestLookahead = 0f;
                 double bestPreview = double.NegativeInfinity;
 
                 if (byStep.TryGetValue(dicePt, out var dests) && dests != null && dests.Count > 0)
@@ -1325,7 +1718,8 @@ namespace XingShu.Advisor.Scanners
                         if (hazardLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasHazard;
                         if (allyLands.Contains(lid)) flags |= MoveRouteScorer.FlagHasAlly;
 
-                        double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, frame.Self, frame.Round, out _, dicePt);
+                        double look = MoveRouteScorer.ComputeNextTurnLookahead(adj, lid, standLand.Id, frame.Self.ExtraMovePoint, baseTileEval);
+                        double u = MoveRouteScorer.EvaluateTileUtility(tileName, flags, mHp, mAtk, frame.Self, frame.Round, out _, dicePt) + look * 0.25;
                         if (u > bestPreview)
                         {
                             bestPreview = u;
@@ -1335,6 +1729,7 @@ namespace XingShu.Advisor.Scanners
                             bestFlags = flags;
                             bestMHp = mHp;
                             bestMAtk = mAtk;
+                            bestLookahead = (float)look;
                         }
                     }
                 }
@@ -1350,6 +1745,7 @@ namespace XingShu.Advisor.Scanners
                     AuxInt3 = bestFlags,
                     AuxFloat1 = bestMHp,
                     AuxFloat2 = bestMAtk,
+                    AuxFloat3 = bestLookahead,
                     Enabled = true,
                 });
                 ctx.ActionTargets[i] = listDice.GetChildAt(i);

@@ -64,7 +64,7 @@ namespace XingShu.Advisor.UI
 
             Text title = XingShuCenterPluginHost.CreateLabel(
                 headerCard, "Title",
-                "星枢战术顾问 v0.3 · 全角色专属系数与局内副驾驶",
+                "星枢战术顾问 v0.4 · 全角色系数 · 落点选路与胜率副驾驶",
                 18, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             PlaceTopLeft(title.rectTransform, new Vector2(20f, -12f), new Vector2(460f, 28f));
 
@@ -197,7 +197,7 @@ namespace XingShu.Advisor.UI
                 v => { _config.EnableCombatAdvisor = v; _config.Save(); });
 
             _moveToggle = AddToggle(scenesCard, "MoveAdvisorToggle",
-                "遥控骰子 / 固定点数多岔路落点期望评分（含角色专属骰点与地块加成）",
+                "掷骰后落点与岔路 3D 推荐 / 遥控骰子多岔路 2 步前瞻落点评分",
                 240f, _config.EnableMoveAdvisor,
                 v => { _config.EnableMoveAdvisor = v; _config.Save(); });
 

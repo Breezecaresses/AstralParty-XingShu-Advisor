@@ -30,6 +30,7 @@ namespace XingShu.Advisor.Scanners
         private DecisionKind _lastKind = DecisionKind.None;
         private string _lastBoardPhase = "";
         private string _lastHeroTag = "";
+        private string _lastWinRateTag = "";
         private bool _sessionHidden;
         private long _lastSessionRoomId;
 
@@ -51,8 +52,9 @@ namespace XingShu.Advisor.Scanners
                     ? ("决策: " + _lastKind)
                     : (!string.IsNullOrEmpty(_lastBoardPhase) ? ("对局: " + _lastBoardPhase) : "等待进入对局");
                 string heroPart = !string.IsNullOrEmpty(_lastHeroTag) ? (" · " + _lastHeroTag) : "";
+                string wrPart = !string.IsNullOrEmpty(_lastWinRateTag) ? (" · " + _lastWinRateTag) : "";
                 string hid = _sessionHidden ? " · 浮窗已暂隐" : "";
-                return $"{eng} · {scene}{heroPart}{rec}{hid}";
+                return $"{eng} · {scene}{heroPart}{wrPart}{rec}{hid}";
             }
         }
 
@@ -123,8 +125,8 @@ namespace XingShu.Advisor.Scanners
                 _config.Save();
                 return;
             }
-            _tcpClient.Configure(false, _config.SidecarHost, _config.SidecarPort, "0.3.0");
-            _tcpClient.Configure(true, _config.SidecarHost, _config.SidecarPort, "0.3.0");
+            _tcpClient.Configure(false, _config.SidecarHost, _config.SidecarPort, "0.4.0");
+            _tcpClient.Configure(true, _config.SidecarHost, _config.SidecarPort, "0.4.0");
             _lastSubmittedSig = "";
             _nextScanTime = 0f;
         }
@@ -133,7 +135,7 @@ namespace XingShu.Advisor.Scanners
         {
             if (_config == null) return;
             if (_recorder != null) _recorder.Enabled = _config.RecordDecisionFrames;
-            _tcpClient?.Configure(_config.Enabled && _config.EnableOnnxSidecar, _config.SidecarHost, _config.SidecarPort, "0.3.0");
+            _tcpClient?.Configure(_config.Enabled && _config.EnableOnnxSidecar, _config.SidecarHost, _config.SidecarPort, "0.4.0");
             _copilot?.ForceRefresh();
             _nextScanTime = 0f;
             if (!_config.Enabled)
@@ -160,6 +162,7 @@ namespace XingShu.Advisor.Scanners
                     _focusedPopupIndex = -1;
                     _focusedTurnKey = "";
                     _copilot?.ClearFocus();
+                    MatchWinRateEstimator.ResetMatchTracking(roomId);
                 }
 
                 // 1) Scan modal decision windows first (Relic / Shop / Fight / RemoteDice)
@@ -211,17 +214,22 @@ namespace XingShu.Advisor.Scanners
                         boardPlan = BoardTurnAdvisor.Evaluate(boardScan.Snapshot);
                         _lastBoardPhase = boardPlan.PhaseLabel;
                         _lastHeroTag = boardPlan.HeroTag;
+                        _lastWinRateTag = boardPlan.WinRate != null
+                            ? $"{boardPlan.WinRate.ModeLabel}{boardPlan.WinRate.Percent}%"
+                            : "";
                     }
                     else
                     {
                         _lastBoardPhase = "";
                         _lastHeroTag = "";
+                        _lastWinRateTag = "";
                     }
                 }
                 else
                 {
                     _lastBoardPhase = "";
                     _lastHeroTag = "";
+                    _lastWinRateTag = "";
                 }
 
                 // 3) Render Native Highlight Overlay (popup takes precedence over main-turn hand badge)
@@ -241,9 +249,11 @@ namespace XingShu.Advisor.Scanners
                 // 4) Render In-Game Tactical Copilot UI panel
                 bool hasAnyActiveState = popupResult != null || boardPlan != null;
                 bool showCopilot = hasAnyActiveState && _config.ShowHud && !_sessionHidden;
+                bool elevateModal = popupResult != null && popupScan != null && !popupScan.IsWorldOverlayOnly;
                 _copilot?.Render(
                     preferredContainer: battleRoot,
-                    elevateAbovePopups: popupResult != null,
+                    elevateAbovePopups: elevateModal,
+                    popupSortingOrder: popupScan != null ? popupScan.WindowSortingOrder : 0,
                     popupResult: popupResult,
                     turnPlan: boardPlan,
                     sidecarStatus: SidecarStatusDetail,

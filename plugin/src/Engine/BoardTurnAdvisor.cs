@@ -41,6 +41,7 @@ namespace XingShu.Advisor.Engine
         public int Flags;
         public float MonsterHp;
         public float MonsterAtk;
+        public float LookaheadUtility;
     }
 
     public sealed class BoardTeammateInfo
@@ -51,6 +52,7 @@ namespace XingShu.Advisor.Engine
         public int MaxHp;
         public int Atk;
         public int Gold;
+        public int Level; // PVP Stars/Level
         public int HandCount;
         public bool IsAlive;
     }
@@ -59,9 +61,12 @@ namespace XingShu.Advisor.Engine
     {
         public int Round;
         public int ModeId;
+        public int Difficulty;
+        public bool IsPveMode = true;
         public bool IsMyTurn;
         public bool CanMoveNow;
         public bool CanUseSkillNow;
+        public bool CanPlayAnyCardNow = true;
         public string ActiveActorName = "";
         public string Signature = "";
         public HeroSnapshot Self = new HeroSnapshot();
@@ -133,6 +138,7 @@ namespace XingShu.Advisor.Engine
         public string BuildSummary = "";
         public string TeamSummary = "";
         public string Signature = "";
+        public MatchWinRateReport WinRate;
         public List<CopilotStepAdvice> Steps = new List<CopilotStepAdvice>(4);
         public List<HandCardAdvice> PlayableCardAdvices = new List<HandCardAdvice>(6);
         public List<DiceCellSummary> DiceRadar = new List<DiceCellSummary>(6);
@@ -162,10 +168,11 @@ namespace XingShu.Advisor.Engine
                 ? hero.Name
                 : (string.IsNullOrEmpty(self.HeroName) ? "当前角色" : self.HeroName);
             plan.HeroTag = $"{heroName} · {hero.ArchetypeTag}";
+            plan.WinRate = MatchWinRateEstimator.Evaluate(snap);
 
             double hpRatio = self.MaxHp > 0 ? (double)self.Hp / self.MaxHp : 1.0;
 
-            // 1. Hand composition summary
+            // 1. Hand composition summary (with exact play count 出牌 0/1 when active)
             int atkCnt = 0, defCnt = 0, effCnt = 0;
             for (int i = 0; i < snap.HandCards.Count; i++)
             {
@@ -174,7 +181,8 @@ namespace XingShu.Advisor.Engine
                 else if (c.CardType == 2 || c.Role == 2) defCnt++;
                 else effCnt++;
             }
-            plan.HandComposition = $"手牌 {self.HandCount}/{self.HandLimit} (攻{atkCnt} 守{defCnt} 效{effCnt}) · 星币 {self.Gold}";
+            string playQuota = self.CardMaxUseCount > 0 ? $" · 出牌{self.CardUseTimes}/{self.CardMaxUseCount}" : "";
+            plan.HandComposition = $"手牌 {self.HandCount}/{self.HandLimit}(攻{atkCnt}守{defCnt}效{effCnt}) · 币{self.Gold}{playQuota}";
             plan.BuildSummary = SummarizeBuild(self, hero);
 
             // 2. Exact 1d6 Monster Threat & Kill-Rate Radar
@@ -251,7 +259,8 @@ namespace XingShu.Advisor.Engine
             {
                 var dp = snap.DicePreviews[i];
                 double util = MoveRouteScorer.EvaluateTileUtility(
-                    dp.TileLabel, dp.Flags, dp.MonsterHp, dp.MonsterAtk, self, snap.Round, out _, dp.DiceFace);
+                    dp.TileLabel, dp.Flags, dp.MonsterHp, dp.MonsterAtk, self, snap.Round, out _, dp.DiceFace)
+                    + dp.LookaheadUtility * 0.25;
                 bool isDanger = util <= -0.60 || ((dp.Flags & MoveRouteScorer.FlagHasHazard) != 0);
                 if (isDanger) dangerDiceCount++;
                 var cell = new DiceCellSummary
@@ -299,12 +308,15 @@ namespace XingShu.Advisor.Engine
 
             if (activeTurn)
             {
-                // A) Score EVERY playable effect card in hand using exact CardTacticalSpec & Hero weights!
-                EvaluatePlayableHandCards(
-                    snap, self, hero, hpRatio,
-                    nearestMonster, remoteSafeTarget, lowestAlly, lowestAllyRatio,
-                    bestDiceScore, bestDiceIdx, dangerDiceCount, plan.DiceRadar,
-                    plan.PlayableCardAdvices);
+                // A) Score ONLY genuinely usable effect cards (strictly obeying server UsableCards + play-count quota!)
+                if (snap.CanPlayAnyCardNow)
+                {
+                    EvaluatePlayableHandCards(
+                        snap, self, hero, hpRatio,
+                        nearestMonster, remoteSafeTarget, lowestAlly, lowestAllyRatio,
+                        bestDiceScore, bestDiceIdx, dangerDiceCount, plan.DiceRadar,
+                        plan.PlayableCardAdvices);
+                }
 
                 if (plan.PlayableCardAdvices.Count > 0 && plan.PlayableCardAdvices[0].IsRecommended)
                 {
@@ -326,7 +338,7 @@ namespace XingShu.Advisor.Engine
                 {
                     double skillScore = EvaluateHeroSkillTiming(
                         hero, self, hpRatio,
-                        nearestMonster, remoteSafeTarget, lowestAlly, lowestAllyRatio,
+                        nearestMonster, remoteSafeTarget, highThreatNearby, lowestAlly, lowestAllyRatio,
                         plan.PlayableCardAdvices,
                         out string skillDetail, out string skillBadge);
 
@@ -345,6 +357,7 @@ namespace XingShu.Advisor.Engine
                 if (snap.CanMoveNow)
                 {
                     string moveDetail;
+                    double moveBoost = 0.0;
                     if (bestDiceIdx >= 0)
                     {
                         var bestCell = plan.DiceRadar[bestDiceIdx];
@@ -352,7 +365,8 @@ namespace XingShu.Advisor.Engine
                             ? $"{bestCell.DiceFace}点({bestCell.EffectiveSteps}步)"
                             : $"{bestCell.DiceFace}点";
                         moveDetail = $"最优 {stepStr}→{bestCell.TileLabel}"
-                            + (dangerDiceCount > 0 ? $" · 注意{dangerDiceCount}个高危落点" : " · 路线整体安全");
+                            + (dangerDiceCount > 0 ? $" · 注意{dangerDiceCount}个高危落点" : " · 前方路线安全");
+                        if (bestCell.Utility >= 1.8) moveBoost = 0.35;
                     }
                     else
                     {
@@ -362,11 +376,11 @@ namespace XingShu.Advisor.Engine
                     candidates.Add(new CopilotStepAdvice
                     {
                         Kind = "move",
-                        Badge = candidates.Count == 0 ? "推荐行动" : "随后移动",
+                        Badge = candidates.Count == 0 ? "推荐行动" : "掷骰移动",
                         Title = "掷骰移动推进回合",
                         Detail = moveDetail,
                         NativeTargetKey = "move",
-                        Score = 2.05 * hero.MoveControlWeight,
+                        Score = (2.15 + moveBoost) * Math.Max(0.95, hero.MoveControlWeight * 0.92),
                     });
                 }
 
@@ -662,6 +676,7 @@ namespace XingShu.Advisor.Engine
             double hpRatio,
             MonsterThreatRow nearestMonster,
             MonsterThreatRow remoteSafeTarget,
+            MonsterThreatRow highThreatNearby,
             BoardTeammateInfo lowestAlly,
             double lowestAllyRatio,
             List<HandCardAdvice> playableCards,
@@ -669,7 +684,7 @@ namespace XingShu.Advisor.Engine
             out string badge)
         {
             badge = "技能就绪";
-            double baseScore = 2.25 * hero.SkillPriorityWeight;
+            double baseScore = 2.15 * hero.SkillPriorityWeight;
 
             switch (hero.TargetPolicy)
             {
@@ -682,10 +697,34 @@ namespace XingShu.Advisor.Engine
                             ? $"先交[王之力]再远程侵入 {remoteSafeTarget.Name}({remoteSafeTarget.DistanceSteps}格无反击)"
                             : $"推荐目标 {remoteSafeTarget.Name}（{remoteSafeTarget.DistanceSteps}格免反击·防{remoteSafeTarget.Def}）";
                         badge = hasAtkBuffReady ? "连招技能" : "推荐开技";
-                        return hasAtkBuffReady ? baseScore * 0.90 : baseScore * 1.15;
+                        return hasAtkBuffReady ? baseScore * 0.90 : baseScore * 1.18;
                     }
                     detail = "暂无 >2 格无反击怪物，注意近战反击风险";
-                    return baseScore * 0.75;
+                    return baseScore * 0.65;
+
+                case SkillTargetPolicy.HighHpBossDebuff:
+                    // 摩西 [弱点反击], 蓝海晴 [虚弱印记], 邦妮 [隐匿行动]
+                    if (hero.HeroId == 125) // 摩西: 反击破绽，适合遇怪/高威胁前或高血怪附近开技
+                    {
+                        if (highThreatNearby != null || (nearestMonster != null && nearestMonster.DistanceSteps <= 5))
+                        {
+                            var tgt = highThreatNearby ?? nearestMonster;
+                            detail = $"附近有 {tgt.Name}({tgt.DistanceSteps}格·{tgt.Hp}血)，开[弱点反击]破防接战";
+                            badge = "推荐开技";
+                            return baseScore * 1.12;
+                        }
+                        detail = "附近暂无近身怪物，可先掷骰贴近高血怪再交[弱点反击]";
+                        badge = "可先移动";
+                        return baseScore * 0.68;
+                    }
+                    if (nearestMonster != null)
+                    {
+                        detail = $"优先给高血怪/Boss 挂[{hero.SkillName}]易伤增幅全队输出";
+                        badge = "推荐开技";
+                        return baseScore * 1.10;
+                    }
+                    detail = "场上暂无高价值挂标目标，可先走位推进";
+                    return baseScore * 0.70;
 
                 case SkillTargetPolicy.SelfBurstHighHand:
                     if (hero.HeroId == 122) // 梅加斯
@@ -694,7 +733,7 @@ namespace XingShu.Advisor.Engine
                             ? $"手牌 {self.HandCount} 张，开[轨道轰炸]可打出高额炮击爆发"
                             : $"当前仅 {self.HandCount} 张手牌，建议先攒牌再轰炸";
                         badge = self.HandCount >= 5 ? "爆发开炮" : "攒牌待发";
-                        return self.HandCount >= 5 ? baseScore * 1.25 : baseScore * 0.65;
+                        return self.HandCount >= 5 ? baseScore * 1.25 : baseScore * 0.62;
                     }
                     detail = $"手牌 {self.HandCount}/{self.HandLimit}，适合触发[{hero.SkillName}]循环";
                     return baseScore;
@@ -704,27 +743,27 @@ namespace XingShu.Advisor.Engine
                         ? $"持 {self.Gold} 星币，立即远程开店享受帕露南额外商品+返币"
                         : $"星币仅 {self.Gold}，建议攒到 8+ 再开[网络购物]";
                     badge = self.Gold >= 8 ? "远程扫店" : "攒币开店";
-                    return self.Gold >= 8 ? baseScore * 1.20 : baseScore * 0.60;
+                    return self.Gold >= 8 ? baseScore * 1.22 : baseScore * 0.58;
 
                 case SkillTargetPolicy.LowestHpAlly:
                     if (lowestAlly != null && lowestAllyRatio <= 0.65)
                     {
                         detail = $"优先保队友 {lowestAlly.HeroName}（{lowestAlly.Hp}/{lowestAlly.MaxHp}）";
                         badge = "救急技能";
-                        return baseScore * 1.25;
+                        return baseScore * 1.28;
                     }
                     detail = "全队血线健康，可按 CD 节奏给前排挂盾/治愈";
-                    return baseScore * 0.90;
+                    return baseScore * 0.86;
 
                 case SkillTargetPolicy.LowestHpKillable:
                     if (nearestMonster != null && nearestMonster.DistanceSteps <= 7)
                     {
                         detail = $"优先点名 {nearestMonster.Name}（{nearestMonster.Hp}血·{nearestMonster.DistanceSteps}格）打爆发/处决";
                         badge = "推荐开技";
-                        return baseScore * 1.15;
+                        return baseScore * 1.18;
                     }
                     detail = "射程内暂无近距目标，可先走近再开技能";
-                    return baseScore * 0.75;
+                    return baseScore * 0.68;
 
                 case SkillTargetPolicy.SelfLowHpThreshold:
                     if (hero.HeroId == 106) // 帕帕拉
@@ -732,10 +771,21 @@ namespace XingShu.Advisor.Engine
                         detail = hpRatio > 0.50
                             ? "开[嘬你一口]压低血线触发半血+3攻并获得战斗吸血"
                             : "已达半血爆发线，开技吸血续航极强";
-                        return baseScore * 1.10;
+                        return baseScore * 1.12;
                     }
                     detail = $"[{hero.SkillName}]冷却完毕，配合当前血量 {self.Hp}/{self.MaxHp} 择机释放";
                     return baseScore;
+
+                case SkillTargetPolicy.SelfSafetyShield:
+                    if (highThreatNearby != null || hpRatio <= hero.HpSweetSpotRatio)
+                    {
+                        detail = "附近存在高危反击/威胁，先开减伤免伤技再推进";
+                        badge = "护盾开技";
+                        return baseScore * 1.15;
+                    }
+                    detail = "当前局势平稳，可留护盾技应对高危回合";
+                    badge = "可留技能";
+                    return baseScore * 0.72;
 
                 default:
                     detail = $"[{hero.SkillName}]冷却就绪（{hero.Name}专属权重×{hero.SkillPriorityWeight:0.0}）";

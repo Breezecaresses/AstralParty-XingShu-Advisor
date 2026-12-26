@@ -28,8 +28,9 @@ AstralParty-XingShu-Advisor/
 │   │   │   ├── ChipPriorCatalog.Generated.cs # 由 tools/sync_priors_from_api.py 自动生成
 │   │   │   ├── ShopScorer.cs       # 商店购牌性价比、角色经济系数、手牌槽位与精确牌义评分
 │   │   │   ├── CombatAdvisorMath.cs# 精确 1..6 骰子卷积（防/闪存活率、挑战击飞/反击风险、战斗牌边际收益）
-│   │   │   ├── MoveRouteScorer.cs  # 29 类官方地块识别 + 棋盘前向 BFS 与角色专属落点期望评分
-│   │   │   ├── BoardTurnAdvisor.cs # 主回合副驾驶（单卡概率、手牌框选、主动技能连招、1–6 点真实地块雷达、怪物威胁）
+│   │   │   ├── MoveRouteScorer.cs  # 29 类官方地块识别 + 2 步下轮前瞻 + 掷骰后岔路/落点推荐与遥控评分
+│   │   │   ├── MatchWinRateEstimator.cs # 动态对局通关率 (PVE) / 胜率 (PVP) 逻辑回归评估与因子归因
+│   │   │   ├── BoardTurnAdvisor.cs # 主回合副驾驶（服务端权威可用性校验、手牌框选、主动技能、1–6 真实地块雷达、胜率）
 │   │   │   └── TacticalEngine.cs   # Phase 1 全角色规则引擎 + Phase 2 ONNX/UXGuard 融合调度
 │   │   ├── Scanners/
 │   │   │   ├── GameStateReader.cs  # 安全只读扫描器（手牌 Guid 精确匹配、选怪/选队友目标窗口、真实地块类型）

@@ -15,17 +15,17 @@ namespace XingShu.Advisor
     [XingShuPlugin(
         id: "xingshu.advisor",
         name: "星枢战术顾问",
-        version: "0.3.0",
+        version: "0.4.0",
         author: "XingShu Team",
-        description: "只读 AI 战术副驾驶：全 38 角色专属推荐系数 + 手牌/目标框选加概率 + 技能/卡牌选怪选队友推荐 + 29 类真实地块 1–6 落点雷达 + 星枢双皮肤设置页 + Phase 2 本地 ONNX 侧车。",
+        description: "只读 AI 战术副驾驶：全 38 角色专属系数 + 掷骰后落点与岔路 3D 推荐 + 对局实时通关率/胜率评估 + 手牌/商店/筹码/目标零漂移框选加概率 + Phase 2 本地 ONNX 侧车。",
         category: "战术辅助")]
     public sealed class AdvisorPlugin : IXingShuPlugin, IXingShuHotReloadablePlugin
     {
         public string Id => "xingshu.advisor";
         public string Name => "星枢战术顾问";
-        public string Version => "0.3.0";
+        public string Version => "0.4.0";
         public string Author => "XingShu Team";
-        public string Description => "只读 AI 战术副驾驶（全 38 角色专属系数 + 手牌/目标框选概率 + 副驾驶界面 + Phase 2 ONNX 侧车）";
+        public string Description => "只读 AI 战术副驾驶（全 38 角色系数 + 掷骰落点 3D 推荐 + 实时胜率评估 + 零漂移框选概率 + Phase 2 ONNX）";
         public string Category => "战术辅助";
 
         private AdvisorConfig _config;
@@ -65,7 +65,7 @@ namespace XingShu.Advisor
                 IsActive = () => _config != null && _config.Enabled && _config.ShowHud && (_loop == null || !_loop.IsSessionHidden),
             });
 
-            context.LogInfo("[XingShu.Advisor] Initialized v0.3.0 (Engine " + context.EngineVersion + ", Mobile=" + context.IsMobile + ")");
+            context.LogInfo("[XingShu.Advisor] Initialized v0.4.0 (Engine " + context.EngineVersion + ", Mobile=" + context.IsMobile + ")");
         }
 
         public void CaptureHotReloadState(IDictionary<string, string> state)
