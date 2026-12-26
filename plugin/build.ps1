@@ -54,10 +54,26 @@ if ((Test-Path $compatScript) -and (Test-Path $gameDll)) {
 }
 
 if ($DeployLocal) {
-    if (-not (Test-Path $LocalPluginsDir)) {
-        New-Item -ItemType Directory -Force -Path $LocalPluginsDir | Out-Null
-    }
-    $dst = Join-Path $LocalPluginsDir "XingShu.Advisor.dll"
+    $pluginFolder = Join-Path $LocalPluginsDir "XingShu.Advisor"
+    New-Item -ItemType Directory -Force -Path $pluginFolder | Out-Null
+    # Clean any legacy flat DLL in plugins root to avoid duplicate discovery
+    $legacyFlat = Join-Path $LocalPluginsDir "XingShu.Advisor.dll"
+    if (Test-Path $legacyFlat) { Remove-Item -Force $legacyFlat }
+
+    $dst = Join-Path $pluginFolder "XingShu.Advisor.dll"
     Copy-Item -Force $dllPath $dst
-    Write-Host "[DEPLOY] Copied XingShu.Advisor.dll -> $dst"
+
+    $pluginName = -join ([char[]]@(0x661F, 0x67A2, 0x6218, 0x672F, 0x987E, 0x95EE))
+    $manifest = [ordered]@{
+        id = "xingshu.advisor"
+        name = $pluginName
+        version = "0.2.0"
+        file = "XingShu.Advisor.dll"
+        assembly = "XingShu.Advisor"
+        sha256 = $sha
+        installedFiles = @("XingShu.Advisor.dll", "plugin.json")
+    } | ConvertTo-Json -Depth 4
+    $manifestPath = Join-Path $pluginFolder "plugin.json"
+    [System.IO.File]::WriteAllText($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))
+    Write-Host "[DEPLOY] Installed XingShu.Advisor v0.2.0 -> $pluginFolder"
 }
