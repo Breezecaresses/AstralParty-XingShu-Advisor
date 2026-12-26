@@ -28,12 +28,15 @@ namespace JxpdPve
         private static UpdateHeroAttrS2CRPC.OnUpdateHeroAttrS2CServerDelegate _origAttr;
         private static BattleUseCardS2CRPC.OnBattleUseCardS2CServerDelegate _origBattleCard;
         private static AskBattleC2SRPC _origAsk;
+        [ThreadStatic] private static int _reentryAttr;
+        [ThreadStatic] private static int _reentryBattleCard;
 
         public static void Install()
         {
             // Re-install when the RPC manager rebuilt its handlers (new scene / new
-            // TutorialGame). Keeping a stale _installed flag silently drops every chip
-            // effect, so verify the chain instead of trusting the flag.
+            // TutorialGame). Always bind directly to canonical GameLogic.* handlers via
+            // PveRpcSafeBind so outer XingShu.Runtime polling hooks (MatchProtocolObserver,
+            // LocalHandCardProbe) can never create a 2-wrapper recursion cycle.
             if (_installed && ChainIntact()) return;
             if (_installed) PveLog.W("[chip-hooks] chain lost; re-installing");
             try
@@ -46,13 +49,13 @@ namespace JxpdPve
                 }
                 if (rpc.UpdateHeroAttrS2C != null && !AttrWrapped(rpc))
                 {
-                    _origAttr = rpc.UpdateHeroAttrS2C.OnUpdateHeroAttrS2CServerCallBackAsync;
+                    _origAttr = PveRpcSafeBind.ResolveVanillaUpdateHeroAttr();
                     if (_origAttr != null)
                     {
                         rpc.UpdateHeroAttrS2C.OnUpdateHeroAttrS2CServerCallBackAsync = WrappedAttr;
-                        PveLog.W("[chip-hooks] UpdateHeroAttrS2C wrapped (50081 +2 dmg / 50082 -1 dmg)");
+                        PveLog.W("[chip-hooks] UpdateHeroAttrS2C wrapped (cycle-proof vanilla bind; 50081 +2 dmg / 50082 -1 dmg)");
                     }
-                    else PveLog.W("[chip-hooks] WARN UpdateHeroAttrS2C delegate null; 50081/50082 hp hooks inactive");
+                    else PveLog.W("[chip-hooks] WARN vanilla UpdateHeroAttrS2C handler unavailable; 50081/50082 hp hooks inactive");
                 }
                 // UseEffectCardS2C has exactly ONE wrapper (PveCardHook). Two independent
                 // wrappers on the same delegate used to re-wrap each other and end in a
@@ -61,13 +64,13 @@ namespace JxpdPve
                 if (rpc.UseEffectCardS2C != null) PveCardHook.Install();
                 if (rpc.BattleUseCardS2C != null && !BattleCardWrapped(rpc))
                 {
-                    _origBattleCard = rpc.BattleUseCardS2C.OnBattleUseCardS2CServerCallBackAsync;
+                    _origBattleCard = PveRpcSafeBind.ResolveVanillaBattleUseCard();
                     if (_origBattleCard != null)
                     {
                         rpc.BattleUseCardS2C.OnBattleUseCardS2CServerCallBackAsync = WrappedBattleCard;
-                        PveLog.W("[chip-hooks] BattleUseCardS2C wrapped (50033 hand card played)");
+                        PveLog.W("[chip-hooks] BattleUseCardS2C wrapped (cycle-proof vanilla bind; 50033 hand card played)");
                     }
-                    else PveLog.W("[chip-hooks] WARN BattleUseCardS2C delegate null; 50033 battle-card branch inactive");
+                    else PveLog.W("[chip-hooks] WARN vanilla BattleUseCardS2C handler unavailable; 50033 battle-card branch inactive");
                 }
                 if (rpc.AskBattleC2S != null && !(rpc.AskBattleC2S is PveLocalAskBattleRPC))
                 {
@@ -105,8 +108,6 @@ namespace JxpdPve
             {
                 RPCMsgManager rpc = MonoSingletonProvider<NetManager>.inst.RPC;
                 if (rpc == null) return false;
-                if (_origAttr != null && rpc.UpdateHeroAttrS2C != null && !AttrWrapped(rpc)) return false;
-                if (_origBattleCard != null && rpc.BattleUseCardS2C != null && !BattleCardWrapped(rpc)) return false;
                 if (_origAsk != null && !(rpc.AskBattleC2S is PveLocalAskBattleRPC)) return false;
                 return true;
             }
@@ -120,11 +121,11 @@ namespace JxpdPve
                 RPCMsgManager rpc = MonoSingletonProvider<NetManager>.inst.RPC;
                 if (rpc != null)
                 {
-                    if (rpc.UpdateHeroAttrS2C != null && _origAttr != null)
-                        rpc.UpdateHeroAttrS2C.OnUpdateHeroAttrS2CServerCallBackAsync = _origAttr;
-                    if (rpc.BattleUseCardS2C != null && _origBattleCard != null)
-                        rpc.BattleUseCardS2C.OnBattleUseCardS2CServerCallBackAsync = _origBattleCard;
-                    if (rpc.AskBattleC2S != null && _origAsk != null)
+                    if (rpc.UpdateHeroAttrS2C != null && AttrWrapped(rpc))
+                        rpc.UpdateHeroAttrS2C.OnUpdateHeroAttrS2CServerCallBackAsync = PveRpcSafeBind.ResolveVanillaUpdateHeroAttr() ?? _origAttr;
+                    if (rpc.BattleUseCardS2C != null && BattleCardWrapped(rpc))
+                        rpc.BattleUseCardS2C.OnBattleUseCardS2CServerCallBackAsync = PveRpcSafeBind.ResolveVanillaBattleUseCard() ?? _origBattleCard;
+                    if (rpc.AskBattleC2S is PveLocalAskBattleRPC && _origAsk != null)
                         rpc.AskBattleC2S = _origAsk;
                 }
             }
@@ -132,47 +133,71 @@ namespace JxpdPve
             // The single UseEffectCardS2C wrapper belongs to PveCardHook; drop it there.
             PveCardHook.Uninstall();
             _installed = false;
-            _origAttr = null;
-            _origBattleCard = null;
             _origAsk = null;
         }
 
         private static async UniTask WrappedAttr(UpdateHeroAttrS2C model, int errId, bool isDispatch)
         {
-            System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<long, int>> gains = null;
-            System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<long, long>> heals = null;
-            try { PveRelics.AdjustAttrS2C(model); }
-            catch (Exception e) { PveLog.W("[chip-hooks] attr adjust EX " + e.GetType().Name + " " + e.Message); }
-            System.Collections.Generic.List<PveRelics.EnergyHpTrigger> energyHp = null;
-            try { energyHp = PveRelics.CaptureEnergyHpTriggers(model); }
-            catch (Exception e) { PveLog.W("[chip-hooks] energy hp capture EX " + e.GetType().Name + " " + e.Message); }
-            try { gains = PveRelics.CaptureCardGains(model); }
-            catch (Exception e) { PveLog.W("[chip-hooks] card gain capture EX " + e.GetType().Name + " " + e.Message); }
-            try { heals = PveRelics.CaptureHealTriggers(model); }
-            catch (Exception e) { PveLog.W("[chip-hooks] heal capture EX " + e.GetType().Name + " " + e.Message); }
-            System.Collections.Generic.List<PveRelics.MarkTrigger> marks = null;
-            try { marks = PveRelics.CaptureMarkTriggers(model); }
-            catch (Exception e) { PveLog.W("[chip-hooks] mark capture EX " + e.GetType().Name + " " + e.Message); }
-            if (_origAttr != null) await _origAttr(model, errId, isDispatch);
-            try { await PveRelics.ApplyEnergyHpTriggers(energyHp); }
-            catch (Exception e) { PveLog.W("[chip-hooks] energy hp apply EX " + e.GetType().Name + " " + e.Message); }
-            try { await PveRelics.ApplyCardGains(gains); }
-            catch (Exception e) { PveLog.W("[chip-hooks] card gain apply EX " + e.GetType().Name + " " + e.Message); }
-            try { await PveRelics.ApplyHealTriggers(heals); }
-            catch (Exception e) { PveLog.W("[chip-hooks] heal apply EX " + e.GetType().Name + " " + e.Message); }
-            try { await PveRelics.ApplyMarkTriggers(marks); }
-            catch (Exception e) { PveLog.W("[chip-hooks] mark apply EX " + e.GetType().Name + " " + e.Message); }
+            if (!PveCoop.Active || !_installed || _reentryAttr >= 4)
+            {
+                await PveRpcSafeBind.InvokeVanillaUpdateHeroAttr(model, errId, isDispatch);
+                return;
+            }
+            _reentryAttr++;
+            try
+            {
+                System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<long, int>> gains = null;
+                System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<long, long>> heals = null;
+                try { PveRelics.AdjustAttrS2C(model); }
+                catch (Exception e) { PveLog.W("[chip-hooks] attr adjust EX " + e.GetType().Name + " " + e.Message); }
+                System.Collections.Generic.List<PveRelics.EnergyHpTrigger> energyHp = null;
+                try { energyHp = PveRelics.CaptureEnergyHpTriggers(model); }
+                catch (Exception e) { PveLog.W("[chip-hooks] energy hp capture EX " + e.GetType().Name + " " + e.Message); }
+                try { gains = PveRelics.CaptureCardGains(model); }
+                catch (Exception e) { PveLog.W("[chip-hooks] card gain capture EX " + e.GetType().Name + " " + e.Message); }
+                try { heals = PveRelics.CaptureHealTriggers(model); }
+                catch (Exception e) { PveLog.W("[chip-hooks] heal capture EX " + e.GetType().Name + " " + e.Message); }
+                System.Collections.Generic.List<PveRelics.MarkTrigger> marks = null;
+                try { marks = PveRelics.CaptureMarkTriggers(model); }
+                catch (Exception e) { PveLog.W("[chip-hooks] mark capture EX " + e.GetType().Name + " " + e.Message); }
+                await PveRpcSafeBind.InvokeVanillaUpdateHeroAttr(model, errId, isDispatch);
+                try { await PveRelics.ApplyEnergyHpTriggers(energyHp); }
+                catch (Exception e) { PveLog.W("[chip-hooks] energy hp apply EX " + e.GetType().Name + " " + e.Message); }
+                try { await PveRelics.ApplyCardGains(gains); }
+                catch (Exception e) { PveLog.W("[chip-hooks] card gain apply EX " + e.GetType().Name + " " + e.Message); }
+                try { await PveRelics.ApplyHealTriggers(heals); }
+                catch (Exception e) { PveLog.W("[chip-hooks] heal apply EX " + e.GetType().Name + " " + e.Message); }
+                try { await PveRelics.ApplyMarkTriggers(marks); }
+                catch (Exception e) { PveLog.W("[chip-hooks] mark apply EX " + e.GetType().Name + " " + e.Message); }
+            }
+            finally
+            {
+                _reentryAttr--;
+            }
         }
 
         private static async UniTask WrappedBattleCard(BattleUseCardS2C model, int errId, bool isDispatch)
         {
+            if (!PveCoop.Active || !_installed || _reentryBattleCard >= 4)
+            {
+                await PveRpcSafeBind.InvokeVanillaBattleUseCard(model, errId, isDispatch);
+                return;
+            }
+            _reentryBattleCard++;
             try
             {
-                if (model != null && model.CardId != 0)
-                    PveRelics.OnHandCardPlayed(model.PlayerId, model.CardId, false);
+                try
+                {
+                    if (model != null && model.CardId != 0)
+                        PveRelics.OnHandCardPlayed(model.PlayerId, model.CardId, false);
+                }
+                catch (Exception e) { PveLog.W("[chip-hooks] battle card EX " + e.GetType().Name + " " + e.Message); }
+                await PveRpcSafeBind.InvokeVanillaBattleUseCard(model, errId, isDispatch);
             }
-            catch (Exception e) { PveLog.W("[chip-hooks] battle card EX " + e.GetType().Name + " " + e.Message); }
-            if (_origBattleCard != null) await _origBattleCard(model, errId, isDispatch);
+            finally
+            {
+                _reentryBattleCard--;
+            }
         }
 
         // Called by PveCardHook (the single owner of the UseEffectCardS2C wrapper) before

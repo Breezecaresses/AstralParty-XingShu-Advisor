@@ -60,6 +60,9 @@ namespace XingShu.OfflinePve.Plugin
         private int _lastMoveActionRound = -1;
         private long _lastMoveActionPid = -1;
         private bool _skillAttemptedThisTurn;
+        private float _idleEnteredUnscaled = -1f;
+        private long _idleTrackedPid = -1;
+        private int _idleTrackedRound = -1;
         private float _lastFsmProgressUnscaled;
         private string _lastStateDigest = "";
 
@@ -236,6 +239,19 @@ namespace XingShu.OfflinePve.Plugin
             }
         }
 
+        private void LateUpdate()
+        {
+            // Reinforce offline AI acceleration after GameSpeedControllerGUI.Update()
+            // ONLY while actively AI-driving inside a verified local offline 82016 room.
+            if (_config == null) return;
+            if (!IsSafeLocalOfflineRoom() || !ShouldAiDriveCurrentSeat()) return;
+            float desiredScale = Mathf.Clamp(_config.AiTimeScale, 1f, 10f);
+            if (Math.Abs(Time.timeScale - desiredScale) > 0.05f)
+            {
+                Time.timeScale = desiredScale;
+            }
+        }
+
         private void HandleMatchFinished(bool win, int finalRound, int clues, int deaths, int bossHp)
         {
             Time.timeScale = 1f;
@@ -391,9 +407,15 @@ namespace XingShu.OfflinePve.Plugin
                 RecordIfEnabled(round, "FightChallenge", src, chosen, probs, frameJson);
 
                 if (chosen == 1 && canSkip)
+                {
+                    PveLog.W("[ai-driver] fight R" + round + " P" + (PveCoop.ActiveSeat + 1) + " challenge -> skip (" + src + ")");
                     ui.com_LaunchPK.btn_Leave.onClick.Call();
+                }
                 else if (ui.com_LaunchPK.btn_PK != null)
+                {
+                    PveLog.W("[ai-driver] fight R" + round + " P" + (PveCoop.ActiveSeat + 1) + " challenge -> attack (" + src + ")");
                     ui.com_LaunchPK.btn_PK.onClick.Call();
+                }
                 _nextTickUnscaled = Time.unscaledTime + 0.25f;
                 return true;
             }
@@ -442,8 +464,16 @@ namespace XingShu.OfflinePve.Plugin
                 int chosen = ChooseAction(frameJson, scores, legal, out double[] probs, out string src);
                 RecordIfEnabled(round, "FightDefendDodge", src, chosen, probs, frameJson);
 
-                if (chosen == 1 && ddgVis) ui.btn_Dodge.onClick.Call();
-                else if (defVis) ui.btn_Defend.onClick.Call();
+                if (chosen == 1 && ddgVis)
+                {
+                    PveLog.W("[ai-driver] fight R" + round + " P" + (PveCoop.ActiveSeat + 1) + " defend/dodge -> dodge (" + src + ")");
+                    ui.btn_Dodge.onClick.Call();
+                }
+                else if (defVis)
+                {
+                    PveLog.W("[ai-driver] fight R" + round + " P" + (PveCoop.ActiveSeat + 1) + " defend/dodge -> defend (" + src + ")");
+                    ui.btn_Defend.onClick.Call();
+                }
                 _nextTickUnscaled = Time.unscaledTime + 0.25f;
                 return true;
             }
@@ -473,8 +503,16 @@ namespace XingShu.OfflinePve.Plugin
             int chosen = ChooseAction(frameJson, scores, legal, out double[] probs, out string src);
             RecordIfEnabled(round, "FillingStation", src, chosen, probs, frameJson);
 
-            if (chosen == 0 && canStop) ui.btn_Stop.onClick.Call();
-            else if (canCont) ui.btn_Continue.onClick.Call();
+            if (chosen == 0 && canStop)
+            {
+                PveLog.W("[ai-driver] station R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> stop_upgrade (" + src + ")");
+                ui.btn_Stop.onClick.Call();
+            }
+            else if (canCont)
+            {
+                PveLog.W("[ai-driver] station R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> continue (" + src + ")");
+                ui.btn_Continue.onClick.Call();
+            }
             else if (canStop) ui.btn_Stop.onClick.Call();
             _nextTickUnscaled = Time.unscaledTime + 0.25f;
             return true;
@@ -530,6 +568,7 @@ namespace XingShu.OfflinePve.Plugin
             int chosen = ChooseAction(frameJson, scores, legal, out double[] probs, out string src);
             RecordIfEnabled(round, "ChipSelect", src, chosen, probs, frameJson);
 
+            PveLog.W("[ai-driver] relic R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> chip=" + ids[chosen] + " (" + src + ")");
             items[chosen].onClick.Call();
             if (ui.btn_Select != null && ui.btn_Select.visible && ui.btn_Select.touchable)
             {
@@ -626,6 +665,7 @@ namespace XingShu.OfflinePve.Plugin
 
             if (chosen < n && legal[chosen] && btnByIdx.TryGetValue(chosen, out var buyBtn))
             {
+                PveLog.W("[ai-driver] shop R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> buy card=" + ids[chosen] + " (" + src + ")");
                 buyBtn.onTouchBegin.Call();
                 if (ui.btn_Pay != null && ui.btn_Pay.visible && ui.btn_Pay.touchable)
                 {
@@ -636,6 +676,7 @@ namespace XingShu.OfflinePve.Plugin
             }
             if (ui.btn_Leave != null && ui.btn_Leave.visible && ui.btn_Leave.touchable)
             {
+                PveLog.W("[ai-driver] shop R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> leave (" + src + ")");
                 ui.btn_Leave.onClick.Call();
             }
             _nextTickUnscaled = Time.unscaledTime + 0.28f;
@@ -685,10 +726,28 @@ namespace XingShu.OfflinePve.Plugin
                 return true;
             }
 
+            // If Moses already marked every selectable monster, cancel to save cooldown
+            if (selfHeroId == 125)
+            {
+                bool anyUnmarked = false;
+                for (int i = 0; i < scores.Count; i++)
+                {
+                    if (scores[i] > 0.0) { anyUnmarked = true; break; }
+                }
+                if (!anyUnmarked && ui.btn_Cancel != null && ui.btn_Cancel.visible && ui.btn_Cancel.touchable)
+                {
+                    PveLog.W("[ai-driver] select_mon R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> cancel (all monsters already marked)");
+                    ui.btn_Cancel.onClick.Call();
+                    _nextTickUnscaled = Time.unscaledTime + 0.25f;
+                    return true;
+                }
+            }
+
             string frameJson = BuildMiniFrameJson("TargetSelect", round, self, types.ToArray(), ids.ToArray(), costs.ToArray(), quals.ToArray(), legal.ToArray(), 0, 0, 0, false, false, false, 0);
             int chosen = ChooseAction(frameJson, scores.ToArray(), legal.ToArray(), out double[] probs, out string src);
             RecordIfEnabled(round, "TargetSelect", src, chosen, probs, frameJson);
 
+            PveLog.W("[ai-driver] select_mon R" + round + " P" + (PveCoop.ActiveSeat + 1) + " -> target=" + ids[chosen] + " (" + src + ")");
             items[chosen].onClick.Call();
             if (ui.btn_Sure != null && ui.btn_Sure.visible && ui.btn_Sure.touchable)
                 ui.btn_Sure.onClick.Call();
@@ -732,11 +791,28 @@ namespace XingShu.OfflinePve.Plugin
         private void TryDriveMainTurn(GameLogicManager logic, BattlePlayerData self, int round)
         {
             var fsm = TutorialGame.GetSystem<TutorialPlayerActionFSM>();
-            if (fsm == null || fsm.CurrentState != PlayerActionType.Idle) return;
-            if (fsm.PlayerId != self.player.Id) return;
+            if (fsm == null || fsm.CurrentState != PlayerActionType.Idle || fsm.PlayerId != self.player.Id)
+            {
+                _idleEnteredUnscaled = -1f;
+                return;
+            }
+
+            if (logic.action == null) return;
+            bool canCardAction = logic.action.playerAction == PlayerActionEnum.CARD && logic.action.CardSN != 0L;
+            bool canMoveAction = logic.action.playerAction == PlayerActionEnum.MOVE && logic.action.throwDiceSn != 0L;
+            if (!canCardAction && !canMoveAction) return;
 
             var handUi = logic.battle?.handCard?.UIObject;
             if (handUi == null || handUi.isDisposed) return;
+
+            if (_idleEnteredUnscaled < 0f || _idleTrackedPid != self.player.Id || _idleTrackedRound != round)
+            {
+                _idleEnteredUnscaled = Time.unscaledTime;
+                _idleTrackedPid = self.player.Id;
+                _idleTrackedRound = round;
+                return;
+            }
+            if (Time.unscaledTime - _idleEnteredUnscaled < 0.25f) return;
 
             if (_lastMoveActionRound != round || _lastMoveActionPid != self.player.Id)
             {
@@ -745,15 +821,16 @@ namespace XingShu.OfflinePve.Plugin
                 _skillAttemptedThisTurn = false;
             }
 
-            // Try active skill once per turn if usable (especially Moses / Nancy / Megas / Lian!)
-            if (!_skillAttemptedThisTurn
+            // Try active skill once per turn ONLY for implemented Self / MonsterTarget skills
+            // whose target UI OfflineAiDriver drives (never open HeroTarget / LandTarget UIs that could stall).
+            if (!_skillAttemptedThisTurn && canCardAction
                 && handUi.com_Skill != null && handUi.com_Skill.btn_Skill != null
                 && handUi.com_Skill.btn_Skill.visible && handUi.com_Skill.btn_Skill.touchable && !handUi.com_Skill.btn_Skill.grayed)
             {
                 _skillAttemptedThisTurn = true;
-                bool hasMonsters = PveBoard.Monsters().Count > 0;
-                if (hasMonsters)
+                if (CanAutoCastActiveSkill(self, out int autoSkillId))
                 {
+                    PveLog.W("[ai-driver] skill R" + round + " P" + (PveCoop.ActiveSeat + 1) + " hero=" + self.player.Hero.HeroId + " skillId=" + autoSkillId);
                     handUi.com_Skill.btn_Skill.onClick.Call();
                     _nextTickUnscaled = Time.unscaledTime + 0.35f;
                     MarkProgress("skill");
@@ -763,10 +840,57 @@ namespace XingShu.OfflinePve.Plugin
 
             if (handUi.btn_Move != null && handUi.btn_Move.visible && handUi.btn_Move.touchable && !handUi.btn_Move.grayed)
             {
+                PveLog.W("[ai-driver] move R" + round + " P" + (PveCoop.ActiveSeat + 1) + " hero=" + self.player.Hero.HeroId + " action=" + logic.action.playerAction);
                 handUi.btn_Move.onClick.Call();
+                _idleEnteredUnscaled = -1f;
                 _nextTickUnscaled = Time.unscaledTime + 0.35f;
                 MarkProgress("move");
             }
+        }
+
+        private static bool CanAutoCastActiveSkill(BattlePlayerData self, out int skillId)
+        {
+            skillId = 0;
+            if (self == null || self.CharacterInst == null) return false;
+            var ps = self.CharacterInst.skill as PveSkill;
+            if (ps == null || ps.skillId == 0) return false;
+            skillId = ps.skillId;
+            PveSkillDef def = PveSkillTable.Get(skillId);
+            if (def == null || !def.Implemented) return false;
+            // Only cast Self skills or BattleSelectMonsterWindow MonsterTarget skills (skip summon UI 11102)
+            if (def.Kind != PveSkillKind.Self && (def.Kind != PveSkillKind.MonsterTarget || skillId == 11102))
+                return false;
+
+            var monsters = PveBoard.Monsters();
+            if (monsters == null || monsters.Count == 0)
+            {
+                if (def.Kind == PveSkillKind.MonsterTarget) return false;
+            }
+            if (skillId == 12502)
+            {
+                // Moses: only cast when at least one alive monster lacks buff 1250201
+                for (int i = 0; i < monsters.Count; i++)
+                {
+                    var m = monsters[i];
+                    if (m != null && (m.buffContainer == null || !m.buffContainer.Contain(1250201)))
+                        return true;
+                }
+                return false;
+            }
+            if (skillId == 12202)
+            {
+                // Megas orbital strike: require >= 2 hand cards and at least one monster
+                int hc = self.cardContainer?._HandCards != null ? self.cardContainer._HandCards.Count : 0;
+                return hc >= 2 && monsters != null && monsters.Count > 0;
+            }
+            if (skillId == 10601)
+            {
+                // Avoid unnecessary self-damage when no monsters or already low HP
+                int hp = self.Property?.HP != null ? self.Property.HP.Value : 0;
+                int maxHp = self.Property != null ? Math.Max(1, self.Property.maxHP) : 1;
+                return monsters != null && monsters.Count > 0 && hp * 2 > maxHp;
+            }
+            return true;
         }
 
         private int HandleAiDirectionPick(long playerId, int standLandId, List<int> opts)
@@ -802,24 +926,29 @@ namespace XingShu.OfflinePve.Plugin
             string frameJson = BuildMiniFrameJson("ForkRoute", round, self, types, opts.ToArray(), costs, quals, legal, 0, 0, 0, false, false, false, 0);
             int chosen = ChooseAction(frameJson, scores, legal, out double[] probs, out string src);
             RecordIfEnabled(round, "ForkRoute", src, chosen, probs, frameJson);
+            PveLog.W("[ai-driver] fork R" + round + " P" + (PveCoop.ActiveSeat + 1) + " land " + standLandId + " -> " + opts[chosen] + " (" + src + ")");
             return opts[chosen];
         }
 
         private static double ScoreBranchDirection(int firstStep, int fromLand, bool wantStar, BattlePlayerData self)
         {
-            // Look up to 5 steps forward down this branch on the live 82016 LandManager graph
+            // Look up to 5 steps forward down this branch on the live 82016 LandManager graph.
+            // Uses parallel List<int> instead of Queue<KeyValuePair<int,int>> to stay 100% IL2CPP AOT-safe.
             var lm = SimpleSingletonProvider<LandManager>.inst;
             if (lm == null) return 0.5;
-            var visited = new HashSet<int> { fromLand, firstStep };
-            var q = new Queue<KeyValuePair<int, int>>();
-            q.Enqueue(new KeyValuePair<int, int>(firstStep, 1));
+            var visited = new List<int>(32) { fromLand, firstStep };
+            var qNode = new List<int>(32) { firstStep };
+            var qDepth = new List<int>(32) { 1 };
+            int head = 0;
             double best = 0.1;
-            while (q.Count > 0)
+            while (head < qNode.Count)
             {
-                var cur = q.Dequeue();
-                UnitLand ul = lm.GetLandById(cur.Key);
+                int curNode = qNode[head];
+                int curDepth = qDepth[head];
+                head++;
+                UnitLand ul = lm.GetLandById(curNode);
                 if (ul == null) continue;
-                double discount = 1.0 / (1.0 + 0.25 * (cur.Value - 1));
+                double discount = 1.0 / (1.0 + 0.25 * (curDepth - 1));
                 double val = 0.05;
                 switch (ul.LandType)
                 {
@@ -846,11 +975,18 @@ namespace XingShu.OfflinePve.Plugin
                         break;
                 }
                 if (val * discount > best) best = val * discount;
-                if (cur.Value < 5)
+                if (curDepth < 5)
                 {
-                    foreach (int adj in ul.AdjacencyLandIds)
+                    var adjs = ul.AdjacencyLandIds;
+                    for (int a = 0; a < adjs.Count; a++)
                     {
-                        if (visited.Add(adj)) q.Enqueue(new KeyValuePair<int, int>(adj, cur.Value + 1));
+                        int adj = adjs[a];
+                        if (!visited.Contains(adj))
+                        {
+                            visited.Add(adj);
+                            qNode.Add(adj);
+                            qDepth.Add(curDepth + 1);
+                        }
                     }
                 }
             }
@@ -1034,12 +1170,11 @@ namespace XingShu.OfflinePve.Plugin
               .Append(",\"isPveMode\":true,\"relics\":[");
             try
             {
-                var seatChips = PveRelicLedger.Seat(self.player.Id);
-                int idx = 0;
-                foreach (int rid in seatChips.Chips.Keys)
+                var chipIds = PveRelicLedger.Ids(self.player.Id);
+                for (int ci = 0; ci < chipIds.Count; ci++)
                 {
-                    if (idx++ > 0) sb.Append(',');
-                    sb.Append(rid);
+                    if (ci > 0) sb.Append(',');
+                    sb.Append(chipIds[ci]);
                 }
             }
             catch { }

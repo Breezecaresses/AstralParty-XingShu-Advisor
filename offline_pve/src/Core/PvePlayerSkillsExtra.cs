@@ -1550,25 +1550,32 @@ namespace JxpdPve
         private static Core.Net.UseEffectCardS2CRPC.OnUseEffectCardS2CServerDelegate _orig;
         private static Core.Net.UseEffectCardS2CRPC.OnUseEffectCardS2CServerDelegate _wrapper;
         private static bool _installed;
+        [ThreadStatic] private static int _reentry;
 
         // This class is the ONLY writer of UseEffectCardS2C.OnUseEffectCardS2CServerCallBackAsync.
-        // PveChipHooks used to wrap the same delegate independently; whichever wrapped last
-        // became the other's _orig, and a later re-install closed the cycle
-        // (wrapper -> wrapper -> wrapper) which overflowed the stack on the next skill
-        // release. Chip effects are now plain calls from this single wrapper.
+        // Always binds directly to canonical CardLogic.OnUseEffectCardS2CServerCallBack via
+        // PveRpcSafeBind so no outer polling hook can ever form a delegate cycle.
         public static void Install()
         {
             try
             {
                 Core.Net.UseEffectCardS2CRPC rpc = MonoSingletonProvider<NetManager>.inst.RPC.UseEffectCardS2C;
                 if (rpc == null) return;
-                if (_installed && object.ReferenceEquals(rpc.OnUseEffectCardS2CServerCallBackAsync, _wrapper)) return;
-                if (_installed) PveLog.W("[hero-hooks] card-use chain lost; re-installing");
-                _orig = rpc.OnUseEffectCardS2CServerCallBackAsync;
-                _wrapper = OnUseEffectCardS2C;
+                if (_installed && !PveRpcSafeBind.IsVanillaGameDelegate(rpc.OnUseEffectCardS2CServerCallBackAsync))
+                    return;
+                if (_wrapper == null) _wrapper = OnUseEffectCardS2C;
+                _orig = PveRpcSafeBind.ResolveVanillaUseEffectCard();
+                if (_orig == null)
+                {
+                    PveLog.W("[hero-hooks] WARN vanilla UseEffectCardS2C handler unavailable");
+                    return;
+                }
                 _installed = true;
-                rpc.OnUseEffectCardS2CServerCallBackAsync = _wrapper;
-                PveLog.W("[hero-hooks] card-use hook installed (11511 / 12412 / 50035 / 50030 / 50048)");
+                if (!object.ReferenceEquals(rpc.OnUseEffectCardS2CServerCallBackAsync, _wrapper))
+                {
+                    rpc.OnUseEffectCardS2CServerCallBackAsync = _wrapper;
+                }
+                PveLog.W("[hero-hooks] card-use hook installed (cycle-proof vanilla bind; 11511 / 12412 / 50035 / 50030 / 50048)");
             }
             catch (Exception e) { PveLog.W("[hero-hooks] card hook install EX " + e.GetType().Name + " " + e.Message); }
         }
@@ -1579,56 +1586,61 @@ namespace JxpdPve
             {
                 if (!_installed) return;
                 Core.Net.UseEffectCardS2CRPC rpc = MonoSingletonProvider<NetManager>.inst.RPC.UseEffectCardS2C;
-                if (rpc != null && _orig != null
+                if (rpc != null && _wrapper != null
                     && object.ReferenceEquals(rpc.OnUseEffectCardS2CServerCallBackAsync, _wrapper))
-                    rpc.OnUseEffectCardS2CServerCallBackAsync = _orig;
+                    rpc.OnUseEffectCardS2CServerCallBackAsync = PveRpcSafeBind.ResolveVanillaUseEffectCard() ?? _orig;
             }
             catch (Exception e) { PveLog.W("[hero-hooks] card hook uninstall EX " + e.GetType().Name + " " + e.Message); }
             _installed = false;
-            _orig = null;
-            _wrapper = null;
         }
 
         private static async UniTask OnUseEffectCardS2C(UseEffectCardS2C model, int errId, bool isDispatch)
         {
-            // guard: never call ourselves (a corrupted chain would recurse to stack overflow)
-            if (object.ReferenceEquals(_orig, _wrapper))
+            if (!_installed || !PveCoop.Active || _reentry >= 4)
             {
-                PveLog.W("[hero-hooks] card hook self-reference detected; resetting chain");
-                _orig = null;
+                await PveRpcSafeBind.InvokeVanillaUseEffectCard(model, errId, isDispatch);
+                return;
             }
+            _reentry++;
             bool pushed = false;
             try
             {
-                if (model != null && !model.UseSkill && model.CardId != 0 && errId == 0)
+                try
                 {
-                    PvePlayerPassives.OnCardUsed(model.PlayerId, model.CardId, model.TargetIds);
-                    // 12912: attribute direct card damage to the hero who played it while
-                    // the original card callback resolves. EndCardUse runs in finally.
-                    PveSummons.BeginCardUse(model.PlayerId);
-                    pushed = true;
+                    if (model != null && !model.UseSkill && model.CardId != 0 && errId == 0)
+                    {
+                        PvePlayerPassives.OnCardUsed(model.PlayerId, model.CardId, model.TargetIds);
+                        // 12912: attribute direct card damage to the hero who played it while
+                        // the original card callback resolves. EndCardUse runs in finally.
+                        PveSummons.BeginCardUse(model.PlayerId);
+                        pushed = true;
+                    }
                 }
-            }
-            catch (Exception e) { PveLog.W("[hero-hooks] card hook EX " + e.GetType().Name + " " + e.Message); }
-            try { PveChipHooks.BeforeEffectCard(model); }
-            catch (Exception e) { PveLog.W("[hero-hooks] chip before EX " + e.GetType().Name + " " + e.Message); }
-            try
-            {
-                if (_orig != null) await _orig(model, errId, isDispatch);
+                catch (Exception e) { PveLog.W("[hero-hooks] card hook EX " + e.GetType().Name + " " + e.Message); }
+                try { PveChipHooks.BeforeEffectCard(model); }
+                catch (Exception e) { PveLog.W("[hero-hooks] chip before EX " + e.GetType().Name + " " + e.Message); }
+                try
+                {
+                    await PveRpcSafeBind.InvokeVanillaUseEffectCard(model, errId, isDispatch);
+                }
+                finally
+                {
+                    if (pushed)
+                    {
+                        PveSummons.EndCardUse();
+                        // 12112 uses completed 20031 count; increment only after the card's
+                        // own callback (including its damage) has resolved.
+                        if (model != null && !model.UseSkill && model.CardId == 20031 && errId == 0)
+                            PvePlayerPassives.Note12112Use(model.PlayerId);
+                    }
+                }
+                try { await PveChipHooks.AfterEffectCard(model); }
+                catch (Exception e) { PveLog.W("[hero-hooks] chip after EX " + e.GetType().Name + " " + e.Message); }
             }
             finally
             {
-                if (pushed)
-                {
-                    PveSummons.EndCardUse();
-                    // 12112 uses completed 20031 count; increment only after the card's
-                    // own callback (including its damage) has resolved.
-                    if (model != null && !model.UseSkill && model.CardId == 20031 && errId == 0)
-                        PvePlayerPassives.Note12112Use(model.PlayerId);
-                }
+                _reentry--;
             }
-            try { await PveChipHooks.AfterEffectCard(model); }
-            catch (Exception e) { PveLog.W("[hero-hooks] chip after EX " + e.GetType().Name + " " + e.Message); }
         }
     }
 }

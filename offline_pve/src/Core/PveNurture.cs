@@ -715,8 +715,10 @@ namespace JxpdPve
     // 玩家只有 1 币时被金币下限钳制后多退。
     public static class PveNurtureShopHook
     {
+        private static bool _installed;
         private static PVEShopBuyS2CRPC.OnPVEShopBuyS2CServerDelegate _orig;
         private static PVEShopBuyS2CRPC.OnPVEShopBuyS2CServerDelegate _wrap;
+        [ThreadStatic] private static int _reentry;
 
         public static void Install()
         {
@@ -724,16 +726,21 @@ namespace JxpdPve
             {
                 PVEShopBuyS2CRPC rpc = MonoSingletonProvider<NetManager>.inst.RPC.PVEShopBuyS2C;
                 if (rpc == null) return;
-                if (_wrap != null && object.ReferenceEquals(rpc.OnPVEShopBuyS2CServerCallBackAsync, _wrap)) return;
-                if (rpc.OnPVEShopBuyS2CServerCallBackAsync == null)
+                if (_installed && !PveRpcSafeBind.IsVanillaGameDelegate(rpc.OnPVEShopBuyS2CServerCallBackAsync))
+                    return;
+                if (_wrap == null) _wrap = OnBuy;
+                _orig = PveRpcSafeBind.ResolveVanillaPveShopBuy();
+                if (_orig == null)
                 {
-                    PveLog.W("[nurture] shop buy hook skipped: vanilla delegate is null");
+                    PveLog.W("[nurture] shop buy hook skipped: vanilla delegate unavailable");
                     return;
                 }
-                _orig = rpc.OnPVEShopBuyS2CServerCallBackAsync;
-                _wrap = OnBuy;
-                rpc.OnPVEShopBuyS2CServerCallBackAsync = _wrap;
-                PveLog.W("[nurture] shop buy hook installed");
+                _installed = true;
+                if (!object.ReferenceEquals(rpc.OnPVEShopBuyS2CServerCallBackAsync, _wrap))
+                {
+                    rpc.OnPVEShopBuyS2CServerCallBackAsync = _wrap;
+                }
+                PveLog.W("[nurture] shop buy hook installed (cycle-proof vanilla bind)");
             }
             catch (Exception e) { PveLog.W("[nurture] shop buy hook EX " + e.GetType().Name + " " + e.Message); }
         }
@@ -743,46 +750,58 @@ namespace JxpdPve
             try
             {
                 PVEShopBuyS2CRPC rpc = MonoSingletonProvider<NetManager>.inst.RPC.PVEShopBuyS2C;
-                if (rpc != null && _orig != null && object.ReferenceEquals(rpc.OnPVEShopBuyS2CServerCallBackAsync, _wrap))
+                if (rpc != null && _wrap != null && object.ReferenceEquals(rpc.OnPVEShopBuyS2CServerCallBackAsync, _wrap))
                 {
-                    rpc.OnPVEShopBuyS2CServerCallBackAsync = _orig;
+                    rpc.OnPVEShopBuyS2CServerCallBackAsync = PveRpcSafeBind.ResolveVanillaPveShopBuy() ?? _orig;
                     PveLog.W("[nurture] shop buy hook uninstalled");
                 }
             }
             catch (Exception e) { PveLog.W("[nurture] shop buy hook uninstall EX " + e.Message); }
-            _orig = null;
-            _wrap = null;
+            _installed = false;
         }
 
         private static async UniTask OnBuy(PVEShopBuyS2C model, int errId, bool isDispatch)
         {
-            if (_orig != null) await _orig(model, errId, isDispatch);
+            if (!_installed || !PveCoop.Active || _reentry >= 4)
+            {
+                await PveRpcSafeBind.InvokeVanillaPveShopBuy(model, errId, isDispatch);
+                return;
+            }
+            _reentry++;
             try
             {
-                if (model == null || errId != 0 || model.IsClose) return;
-                if (!PveNurture.IsLocalPve()) return;
-                LandLogic land = SimpleSingletonProvider<GameLogicManager>.inst.land;
-                PVEShopBuyC2S data = land == null ? null : land.PVEShopData;
-                if (data == null || PveNurtureShop.Snapshot.Length != data.Alreadys.Count) return;
-                int shownSum = 0;
-                int count = 0;
-                BattlePlayerData pd = PveData.PD(model.PlayerId);
-                int goldBefore = pd == null ? 0 : pd.Property.gold.Value;
-                for (int i = 0; i < data.Alreadys.Count; i++)
+                await PveRpcSafeBind.InvokeVanillaPveShopBuy(model, errId, isDispatch);
+                try
                 {
-                    if (!data.Alreadys[i] || PveNurtureShop.Snapshot[i]) continue;
-                    PveNurtureShop.Snapshot[i] = true;
-                    int shown;
-                    if (!PveNurtureShop.Prices.TryGetValue(i, out shown)) shown = PveNurtureShop.LastPrice;
-                    shownSum += shown;
-                    count++;
-                    PveLog.W("[nurture] shop buy index=" + i + " card=" + data.Cards.GetSafeByIndex(i)
-                        + " shown=" + shown + " vanillaCharged=" + PveNurtureShop.ChargedPerCard);
+                    if (model == null || errId != 0 || model.IsClose) return;
+                    if (!PveNurture.IsLocalPve()) return;
+                    LandLogic land = SimpleSingletonProvider<GameLogicManager>.inst.land;
+                    PVEShopBuyC2S data = land == null ? null : land.PVEShopData;
+                    if (data == null || PveNurtureShop.Snapshot.Length != data.Alreadys.Count) return;
+                    int shownSum = 0;
+                    int count = 0;
+                    BattlePlayerData pd = PveData.PD(model.PlayerId);
+                    int goldBefore = pd == null ? 0 : pd.Property.gold.Value;
+                    for (int i = 0; i < data.Alreadys.Count; i++)
+                    {
+                        if (!data.Alreadys[i] || PveNurtureShop.Snapshot[i]) continue;
+                        PveNurtureShop.Snapshot[i] = true;
+                        int shown;
+                        if (!PveNurtureShop.Prices.TryGetValue(i, out shown)) shown = PveNurtureShop.LastPrice;
+                        shownSum += shown;
+                        count++;
+                        PveLog.W("[nurture] shop buy index=" + i + " card=" + data.Cards.GetSafeByIndex(i)
+                            + " shown=" + shown + " vanillaCharged=" + PveNurtureShop.ChargedPerCard);
+                    }
+                    if (count == 0) return;
+                    RefundLater(model.PlayerId, goldBefore, shownSum, count).Forget();
                 }
-                if (count == 0) return;
-                RefundLater(model.PlayerId, goldBefore, shownSum, count).Forget();
+                catch (Exception e) { PveLog.W("[nurture] shop buy hook EX " + e.GetType().Name + " " + e.Message); }
             }
-            catch (Exception e) { PveLog.W("[nurture] shop buy hook EX " + e.GetType().Name + " " + e.Message); }
+            finally
+            {
+                _reentry--;
+            }
         }
 
         private static async UniTaskVoid RefundLater(long playerId, int goldBefore, int shownSum, int count)

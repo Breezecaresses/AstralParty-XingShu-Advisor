@@ -689,6 +689,9 @@ namespace JxpdPve
         private static Core.Net.MoveS2CRPC.OnMoveS2CServerDelegate _origMove;
         private static Core.Net.ThrowDiceS2CRPC.OnThrowDiceS2CServerDelegate _origThrow;
         private static PVEShopBuyC2SRPC _origShopBuy;
+        [ThreadStatic] private static int _reentryBattle;
+        [ThreadStatic] private static int _reentryMove;
+        [ThreadStatic] private static int _reentryThrow;
         // PK packet state machine for 50099 (own challenge ended, including the fatal one):
         // an initiating battle starts with IsEnd=false/FightBack=false, its resolution with
         // IsEnd=true; a counter battle starts with IsEnd=false/FightBack=true and must NOT
@@ -748,6 +751,9 @@ namespace JxpdPve
 
         // Wraps the current PK callback so BattleRole.Cost/MaxCost become 3 + hero star
         // (current TutorialLogic.CreateBattleRole hardcodes 3; PveBattle is not touched).
+        // Always binds directly to the canonical AstralParty.Runtime GameLogic.* handler
+        // via PveRpcSafeBind so polling outer wrappers in XingShu.Runtime (MonsterTargetRuntime,
+        // MatchProtocolObserver) can never close a 2-wrapper ping-pong recursion cycle.
         public static bool InstallRuntime()
         {
             if (_runtimeInstalled) return true;
@@ -758,47 +764,47 @@ namespace JxpdPve
                 RPCMsgManager rpc = MonoSingletonProvider<NetManager>.inst.RPC;
                 if (rpc != null && rpc.BattleS2C != null)
                 {
-                    _origBattle = rpc.BattleS2C.OnBattleS2CServerCallBackAsync;
+                    _origBattle = PveRpcSafeBind.ResolveVanillaBattle();
                     if (_origBattle != null)
                     {
                         rpc.BattleS2C.OnBattleS2CServerCallBackAsync = WrappedBattle;
-                        PveLog.W("[coop] BattleS2C callback wrapped (battle points = 3 + star)");
+                        PveLog.W("[coop] BattleS2C callback wrapped (cycle-proof vanilla bind; battle points = 3 + star)");
                     }
                     else
                     {
-                        PveLog.W("[coop] WARN BattleS2C callback null at install; battle points not applied");
+                        PveLog.W("[coop] WARN vanilla BattleS2C handler unavailable; battle points not applied");
                         ok = false;
                     }
                 }
                 if (rpc != null && rpc.MoveS2C != null)
                 {
-                    _origMove = rpc.MoveS2C.OnMoveS2CServerCallBackAsync;
+                    _origMove = PveRpcSafeBind.ResolveVanillaMove();
                     if (_origMove != null)
                     {
                         rpc.MoveS2C.OnMoveS2CServerCallBackAsync = WrappedMove;
-                        PveLog.W("[coop] MoveS2C callback wrapped (Monster-tile landing spawn)");
+                        PveLog.W("[coop] MoveS2C callback wrapped (cycle-proof vanilla bind; Monster-tile landing spawn)");
                     }
                     else
                     {
-                        PveLog.W("[coop] WARN MoveS2C callback null at install; Monster-tile landing spawn disabled");
+                        PveLog.W("[coop] WARN vanilla MoveS2C handler unavailable; Monster-tile landing spawn disabled");
                         ok = false;
                     }
                 }
                 if (rpc != null && rpc.ThrowDiceS2C != null)
                 {
-                    _origThrow = rpc.ThrowDiceS2C.OnThrowDiceS2CServerCallBackAsync;
+                    _origThrow = PveRpcSafeBind.ResolveVanillaThrowDice();
                     if (_origThrow != null)
                     {
                         rpc.ThrowDiceS2C.OnThrowDiceS2CServerCallBackAsync = WrappedThrowDice;
-                        PveLog.W("[coop] ThrowDiceS2C callback wrapped (50097/50098 move bonus -> MovePoint)");
+                        PveLog.W("[coop] ThrowDiceS2C callback wrapped (cycle-proof vanilla bind; 50097/50098 move bonus -> MovePoint)");
                     }
                     else
                     {
-                        PveLog.W("[coop] WARN ThrowDiceS2C callback null at install; chip move bonus not applied");
+                        PveLog.W("[coop] WARN vanilla ThrowDiceS2C handler unavailable; chip move bonus not applied");
                         ok = false;
                     }
                 }
-                if (rpc != null && rpc.PVEShopBuyC2S != null)
+                if (rpc != null && rpc.PVEShopBuyC2S != null && !(rpc.PVEShopBuyC2S is PveLocalPveShopBuyRPC))
                 {
                     _origShopBuy = rpc.PVEShopBuyC2S;
                     rpc.PVEShopBuyC2S = new PveLocalPveShopBuyRPC(_origShopBuy);
@@ -827,14 +833,20 @@ namespace JxpdPve
             try
             {
                 RPCMsgManager rpc = MonoSingletonProvider<NetManager>.inst.RPC;
-                if (rpc != null && rpc.BattleS2C != null && _origBattle != null)
-                    rpc.BattleS2C.OnBattleS2CServerCallBackAsync = _origBattle;
-                if (rpc != null && rpc.MoveS2C != null && _origMove != null)
-                    rpc.MoveS2C.OnMoveS2CServerCallBackAsync = _origMove;
-                if (rpc != null && rpc.ThrowDiceS2C != null && _origThrow != null)
-                    rpc.ThrowDiceS2C.OnThrowDiceS2CServerCallBackAsync = _origThrow;
-                if (rpc != null && rpc.PVEShopBuyC2S != null && _origShopBuy != null)
-                    rpc.PVEShopBuyC2S = _origShopBuy;
+                if (rpc != null)
+                {
+                    // Only restore RPC slot when our wrapper is still the outermost handler;
+                    // if an outer XingShu.Runtime hook sits on top of us, leaving our now-inactive
+                    // wrapper as a transparent pass-through to vanilla keeps both chains healthy.
+                    if (rpc.BattleS2C != null && rpc.BattleS2C.OnBattleS2CServerCallBackAsync == (Core.Net.BattleS2CRPC.OnBattleS2CServerDelegate)WrappedBattle)
+                        rpc.BattleS2C.OnBattleS2CServerCallBackAsync = PveRpcSafeBind.ResolveVanillaBattle() ?? _origBattle;
+                    if (rpc.MoveS2C != null && rpc.MoveS2C.OnMoveS2CServerCallBackAsync == (Core.Net.MoveS2CRPC.OnMoveS2CServerDelegate)WrappedMove)
+                        rpc.MoveS2C.OnMoveS2CServerCallBackAsync = PveRpcSafeBind.ResolveVanillaMove() ?? _origMove;
+                    if (rpc.ThrowDiceS2C != null && rpc.ThrowDiceS2C.OnThrowDiceS2CServerCallBackAsync == (Core.Net.ThrowDiceS2CRPC.OnThrowDiceS2CServerDelegate)WrappedThrowDice)
+                        rpc.ThrowDiceS2C.OnThrowDiceS2CServerCallBackAsync = PveRpcSafeBind.ResolveVanillaThrowDice() ?? _origThrow;
+                    if (rpc.PVEShopBuyC2S is PveLocalPveShopBuyRPC && _origShopBuy != null)
+                        rpc.PVEShopBuyC2S = _origShopBuy;
+                }
             }
             catch (Exception e) { PveLog.W("[coop] runtime uninstall EX " + e.Message); }
             PveChipHooks.Uninstall();
@@ -846,7 +858,6 @@ namespace JxpdPve
             catch { }
             _hpInstalled = false;
             _runtimeInstalled = false;
-            _origThrow = null;
             _origShopBuy = null;
             _pkCounterBattle = false;
             // TutorialGame is disposed and re-created for every local session, so the new
@@ -857,17 +868,30 @@ namespace JxpdPve
 
         private static async UniTask WrappedBattle(BattleS2C model, int errId, bool isDispatch)
         {
-            try { ApplyBattleCost(model); }
-            catch (Exception e) { PveLog.W("[coop] battle cost EX " + e.Message); }
-            try { PveRelics.OnBattleResolved(model); }
-            catch (Exception e) { PveLog.W("[coop] chip battle hook EX " + e.Message); }
-            try { PvePlayerSkills.OnBattleS2C(model); }
-            catch (Exception e) { PveLog.W("[coop] hero battle hook EX " + e.Message); }
-            try { TrackPkForChips(model); }
-            catch (Exception e) { PveLog.W("[coop] pk chip tracking EX " + e.Message); }
-            if (_origBattle != null) await _origBattle(model, errId, isDispatch);
-            try { PveSummons.OnBattleResolved(model); }
-            catch (Exception e) { PveLog.W("[coop] summon battle hook EX " + e.Message); }
+            if (!PveCoop.Active || !_runtimeInstalled || _reentryBattle >= 4)
+            {
+                await PveRpcSafeBind.InvokeVanillaBattle(model, errId, isDispatch);
+                return;
+            }
+            _reentryBattle++;
+            try
+            {
+                try { ApplyBattleCost(model); }
+                catch (Exception e) { PveLog.W("[coop] battle cost EX " + e.Message); }
+                try { PveRelics.OnBattleResolved(model); }
+                catch (Exception e) { PveLog.W("[coop] chip battle hook EX " + e.Message); }
+                try { PvePlayerSkills.OnBattleS2C(model); }
+                catch (Exception e) { PveLog.W("[coop] hero battle hook EX " + e.Message); }
+                try { TrackPkForChips(model); }
+                catch (Exception e) { PveLog.W("[coop] pk chip tracking EX " + e.Message); }
+                await PveRpcSafeBind.InvokeVanillaBattle(model, errId, isDispatch);
+                try { PveSummons.OnBattleResolved(model); }
+                catch (Exception e) { PveLog.W("[coop] summon battle hook EX " + e.Message); }
+            }
+            finally
+            {
+                _reentryBattle--;
+            }
         }
 
         // 50099 counting hook: the client's own BuffData.OnPkAttackEnd early-returns when the
@@ -914,42 +938,55 @@ namespace JxpdPve
         // that could leak into the next round). Death does not matter: the ledger holds it.
         private static async UniTask WrappedThrowDice(ThrowDiceS2C model, int errId, bool isDispatch)
         {
+            if (!PveCoop.Active || !_runtimeInstalled || _reentryThrow >= 4)
+            {
+                await PveRpcSafeBind.InvokeVanillaThrowDice(model, errId, isDispatch);
+                return;
+            }
+            _reentryThrow++;
             try
             {
-                if (model != null && PveCoop.Active)
+                try
                 {
-                    int bonus = PveRelics.MoveBonusFor(model.PlayerId);
-                    if (bonus != 0)
+                    if (model != null)
                     {
-                        int old = model.MovePoint;
-                        model.MovePoint = old + bonus;
-                        PveLog.W("[coop] chip move bonus pid=" + model.PlayerId + " MovePoint " + old
-                            + " -> " + model.MovePoint + " (+" + bonus + ": 50097/50098/50004)");
-                    }
-                    // 11902 无可阻挡: this round's move is 2d6 instead of 1d6.
-                    PveSkillExtra.AdjustUnstoppableDice(model);
-                    // 12902 魔渊区域: "next move speed -2" is consumed on this throw.
-                    int penalty = PveSummons.ConsumeMovePenalty(model.PlayerId);
-                    if (penalty > 0)
-                    {
-                        int oldPoint = model.MovePoint;
-                        model.MovePoint = Mathf.Max(0, oldPoint - penalty);
-                        try
+                        int bonus = PveRelics.MoveBonusFor(model.PlayerId);
+                        if (bonus != 0)
                         {
-                            TutorialBoardGameManager gm = TutorialGame.GetSystem<TutorialBoardManager>().gameManager;
-                            gm.UpdateMovePoint(Mathf.Max(0, gm.MovePoint - penalty));
+                            int old = model.MovePoint;
+                            model.MovePoint = old + bonus;
+                            PveLog.W("[coop] chip move bonus pid=" + model.PlayerId + " MovePoint " + old
+                                + " -> " + model.MovePoint + " (+" + bonus + ": 50097/50098/50004)");
                         }
-                        catch (Exception e2) { PveLog.W("[coop] region slow movepoint EX " + e2.Message); }
-                        PveLog.W("[coop] region slow pid=" + model.PlayerId + " MovePoint " + oldPoint
-                            + " -> " + model.MovePoint + " (-" + penalty + ": 12902 魔渊区域)");
+                        // 11902 无可阻挡: this round's move is 2d6 instead of 1d6.
+                        PveSkillExtra.AdjustUnstoppableDice(model);
+                        // 12902 魔渊区域: "next move speed -2" is consumed on this throw.
+                        int penalty = PveSummons.ConsumeMovePenalty(model.PlayerId);
+                        if (penalty > 0)
+                        {
+                            int oldPoint = model.MovePoint;
+                            model.MovePoint = Mathf.Max(0, oldPoint - penalty);
+                            try
+                            {
+                                TutorialBoardGameManager gm = TutorialGame.GetSystem<TutorialBoardManager>().gameManager;
+                                gm.UpdateMovePoint(Mathf.Max(0, gm.MovePoint - penalty));
+                            }
+                            catch (Exception e2) { PveLog.W("[coop] region slow movepoint EX " + e2.Message); }
+                            PveLog.W("[coop] region slow pid=" + model.PlayerId + " MovePoint " + oldPoint
+                                + " -> " + model.MovePoint + " (-" + penalty + ": 12902 魔渊区域)");
+                        }
+                        // 50036 “8面”骰子 sees the FINAL point (after all move bonuses);
+                        // 50084/50085/50088 energy hooks run on the same final point.
+                        await PveRelics.OnThrowFinal(model.PlayerId, model.MovePoint);
                     }
-                    // 50036 “8面”骰子 sees the FINAL point (after all move bonuses);
-                    // 50084/50085/50088 energy hooks run on the same final point.
-                    await PveRelics.OnThrowFinal(model.PlayerId, model.MovePoint);
                 }
+                catch (Exception e) { PveLog.W("[coop] throw move bonus EX " + e.Message); }
+                await PveRpcSafeBind.InvokeVanillaThrowDice(model, errId, isDispatch);
             }
-            catch (Exception e) { PveLog.W("[coop] throw move bonus EX " + e.Message); }
-            if (_origThrow != null) await _origThrow(model, errId, isDispatch);
+            finally
+            {
+                _reentryThrow--;
+            }
         }
 
         private static void ApplyBattleCost(BattleS2C model)
@@ -974,41 +1011,54 @@ namespace JxpdPve
 
         private static async UniTask WrappedMove(MoveS2C model, int errId, bool isDispatch)
         {
-            // 13002 gourd / 12902 region entry must run BEFORE the original MoveS2C handler:
-            // the gourd hook may truncate NodeIds and end the move on its tile.
-            if (model != null && isDispatch)
+            if (!PveCoop.Active || !_runtimeInstalled || _reentryMove >= 4)
             {
-                try { PveSummons.BeforeMove(model); }
-                catch (Exception e) { PveLog.W("[coop] summon before-move EX " + e.Message); }
+                await PveRpcSafeBind.InvokeVanillaMove(model, errId, isDispatch);
+                return;
             }
-            if (_origMove != null) await _origMove(model, errId, isDispatch);
-            if (model == null || !isDispatch) return;
-            try { PveSummons.AfterMove(model); }
-            catch (Exception e) { PveLog.W("[coop] summon after-move EX " + e.Message); }
-            // 11902 无可阻挡: no encounter while moving; damage monsters on the path.
-            try { PveSkillExtra.OnUnstoppableMoved(model.PlayerId, model.NodeIds); }
-            catch (Exception e) { PveLog.W("[coop] 11902 move hook EX " + e.Message); }
-            // 30402 真正的我: passing an ally this round -> both atk +1.
-            try { PveSkillExtra.OnHeroMoved(model.PlayerId, model.NodeIds); }
-            catch (Exception e) { PveLog.W("[coop] 30402 move hook EX " + e.Message); }
-            // 30412 / 30512 / 30513 pass-ally passives.
-            try { PvePlayerPassives.OnHeroPassed(model.PlayerId, model.NodeIds); }
-            catch (Exception e) { PveLog.W("[coop] pass passive EX " + e.Message); }
+            _reentryMove++;
             try
             {
-                // Local movement updates Character.standLand only; remember the monster's
-                // position so a revive can re-instantiate the (disposed) entity.
-                BattlePlayerData moved = PveData.PD(model.PlayerId);
-                if (moved != null && moved.characterType == CharacterType.Monster
-                    && moved.CharacterInst != null && moved.CharacterInst.standLand != null)
+                // 13002 gourd / 12902 region entry must run BEFORE the original MoveS2C handler:
+                // the gourd hook may truncate NodeIds and end the move on its tile.
+                if (model != null && isDispatch)
                 {
-                    PveWorld.MonsterLand[moved.player.Id] = moved.CharacterInst.standLand.Id;
+                    try { PveSummons.BeforeMove(model); }
+                    catch (Exception e) { PveLog.W("[coop] summon before-move EX " + e.Message); }
                 }
+                await PveRpcSafeBind.InvokeVanillaMove(model, errId, isDispatch);
+                if (model == null || !isDispatch) return;
+                try { PveSummons.AfterMove(model); }
+                catch (Exception e) { PveLog.W("[coop] summon after-move EX " + e.Message); }
+                // 11902 无可阻挡: no encounter while moving; damage monsters on the path.
+                try { PveSkillExtra.OnUnstoppableMoved(model.PlayerId, model.NodeIds); }
+                catch (Exception e) { PveLog.W("[coop] 11902 move hook EX " + e.Message); }
+                // 30402 真正的我: passing an ally this round -> both atk +1.
+                try { PveSkillExtra.OnHeroMoved(model.PlayerId, model.NodeIds); }
+                catch (Exception e) { PveLog.W("[coop] 30402 move hook EX " + e.Message); }
+                // 30412 / 30512 / 30513 pass-ally passives.
+                try { PvePlayerPassives.OnHeroPassed(model.PlayerId, model.NodeIds); }
+                catch (Exception e) { PveLog.W("[coop] pass passive EX " + e.Message); }
+                try
+                {
+                    // Local movement updates Character.standLand only; remember the monster's
+                    // position so a revive can re-instantiate the (disposed) entity.
+                    BattlePlayerData moved = PveData.PD(model.PlayerId);
+                    if (moved != null && moved.characterType == CharacterType.Monster
+                        && moved.CharacterInst != null && moved.CharacterInst.standLand != null)
+                    {
+                        PveWorld.MonsterLand[moved.player.Id] = moved.CharacterInst.standLand.Id;
+                    }
+                }
+                catch (Exception e) { PveLog.W("[coop] monster position EX " + e.Message); }
+                if (!PveCoop.Active || PveManager.Current == null) return;
+                try { await PveManager.Current.OnHeroLanded(model.PlayerId); }
+                catch (Exception e) { PveLog.W("[coop] landing spawn EX " + e.GetType().Name + " " + e.Message); }
             }
-            catch (Exception e) { PveLog.W("[coop] monster position EX " + e.Message); }
-            if (!PveCoop.Active || PveManager.Current == null) return;
-            try { await PveManager.Current.OnHeroLanded(model.PlayerId); }
-            catch (Exception e) { PveLog.W("[coop] landing spawn EX " + e.GetType().Name + " " + e.Message); }
+            finally
+            {
+                _reentryMove--;
+            }
         }
 
         private static void OnHeroHpChanged(HeroHpChangeS2C hp, bool isFight)

@@ -1024,8 +1024,11 @@ namespace JxpdPve
             await PveRelicShop.Purchase(playerId, "land type Relic");
         }
 
-        public static Func<long, int, List<int>, int> AiDirectionPicker;
-        public static Action<bool, int, int, int, int> OnMatchFinished;
+        public delegate int PveAiDirectionPicker(long playerId, int standLandId, List<int> options);
+        public delegate void PveMatchFinishedCallback(bool win, int finalRound, int clues, int deaths, int bossHp);
+
+        public static PveAiDirectionPicker AiDirectionPicker;
+        public static PveMatchFinishedCallback OnMatchFinished;
 
         public override async UniTask DealChooseDir(long playerId)
         {
@@ -1049,6 +1052,7 @@ namespace JxpdPve
                     if (aiPick >= 0 && opts.Contains(aiPick))
                     {
                         PveLog.W("[ai-dir] local offline AI picked dir land " + stand.Id + " -> " + aiPick);
+                        await UniTask.DelayFrame(1);
                         SimpleSingletonProvider<GameLogicManager>.inst.tutorial.RequestMove(aiPick);
                         return;
                     }

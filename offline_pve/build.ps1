@@ -43,7 +43,7 @@ if ($DeployLocal) {
     $manifest = [ordered]@{
         id = "xingshu.offline_pve"
         name = $pluginName
-        version = "0.1.0"
+        version = "0.1.1"
         file = "XingShu.OfflinePve.dll"
         assembly = "XingShu.OfflinePve"
         sha256 = $sha
@@ -51,5 +51,5 @@ if ($DeployLocal) {
     } | ConvertTo-Json -Depth 4
     $manifestPath = Join-Path $pluginFolder "plugin.json"
     [System.IO.File]::WriteAllText($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))
-    Write-Host "[DEPLOY] Installed XingShu.OfflinePve v0.1.0 -> $pluginFolder"
+    Write-Host "[DEPLOY] Installed XingShu.OfflinePve v0.1.1 -> $pluginFolder"
 }
