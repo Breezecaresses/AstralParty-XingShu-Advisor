@@ -102,11 +102,13 @@ internal static class TcpBridgeProbe
 $pureSources = @(
     (Join-Path $repoRoot "plugin\src\Protocol\DecisionFrame.cs"),
     (Join-Path $repoRoot "plugin\src\Protocol\AdvisorTcpClient.cs"),
+    (Join-Path $repoRoot "plugin\src\Engine\HeroTacticalCatalog.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\ChipPriorCatalog.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\ChipPriorCatalog.Generated.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\ShopScorer.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\CombatAdvisorMath.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\MoveRouteScorer.cs"),
+    (Join-Path $repoRoot "plugin\src\Engine\TargetSelectScorer.cs"),
     (Join-Path $repoRoot "plugin\src\Engine\TacticalEngine.cs"),
     $probeCs
 )

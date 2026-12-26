@@ -13,16 +13,18 @@ namespace XingShu.Advisor.Engine
         public int Atk;
         public int Def;
         public bool CanCounter = true;
-        public int DistanceSteps = 99; // BFS shortest graph distance from self
+        public int DistanceSteps = 99;
         public int LandId = -1;
+        public int MonsterTier; // 0=Normal, 1=Boss, 2=Elite
     }
 
     public sealed class BoardHandCardInfo
     {
         public int SlotIndex;
+        public int CardGuid;
         public int CardId;
         public string Name = "";
-        public int CardType; // 1=AttackBattle, 2=DefendBattle, 3=Effect
+        public int CardType; // 1=AttackBattle, 2=DefendBattle, 3=Effect, 4=Counter, 8=Curse, 9=Building
         public int Cost;
         public int Role;
         public float BaseValue;
@@ -35,7 +37,7 @@ namespace XingShu.Advisor.Engine
         public int EffectiveSteps; // max(1, DiceFace + ExtraMovePoint)
         public int BestLandId = -1;
         public string TileLabel = "";
-        public string ShortTag = ""; // 1-2 chars for compact 6-cell radar pill
+        public string ShortTag = "";
         public int Flags;
         public float MonsterHp;
         public float MonsterAtk;
@@ -47,6 +49,7 @@ namespace XingShu.Advisor.Engine
         public string HeroName = "";
         public int Hp;
         public int MaxHp;
+        public int Atk;
         public int Gold;
         public int HandCount;
         public bool IsAlive;
@@ -70,14 +73,28 @@ namespace XingShu.Advisor.Engine
 
     public sealed class CopilotStepAdvice
     {
-        public int Priority;          // 1, 2, 3
-        public string Kind = "";      // "effect_card", "skill", "move", "defense_prep", "danger"
-        public string Badge = "";     // "优先出牌", "技能就绪", "推荐掷骰", "高危预警"
+        public int Priority;
+        public string Kind = "";
+        public string Badge = "";
         public string Title = "";
         public string Detail = "";
-        public string NativeTargetKey = ""; // "card:<slot>", "skill", "move"
+        public string NativeTargetKey = ""; // "guid:<guid>", "card:<slot>", "skill", "move"
         public double Score;
+        public double Probability;          // 0..1 calibrated softmax probability
         public bool IsAlert;
+    }
+
+    public sealed class HandCardAdvice
+    {
+        public int CardGuid;
+        public int SlotIndex;
+        public int CardId;
+        public string Name = "";
+        public double Score;
+        public double Probability;
+        public string Badge = "";
+        public string Reason = "";
+        public bool IsRecommended;
     }
 
     public sealed class DiceCellSummary
@@ -102,12 +119,13 @@ namespace XingShu.Advisor.Engine
         public bool CanCounter;
         public double KillProb;
         public double CounterKoRisk;
-        public string Tag = ""; // "可斩杀" / "高危" / "可压血" / "安全"
+        public string Tag = "";
         public bool IsDanger;
     }
 
     public sealed class BoardTurnPlan
     {
+        public string HeroTag = "";          // e.g. "南希露 · 远程狙击"
         public string PhaseLabel = "";
         public string Headline = "";
         public string CompactTicker = "";
@@ -116,15 +134,17 @@ namespace XingShu.Advisor.Engine
         public string TeamSummary = "";
         public string Signature = "";
         public List<CopilotStepAdvice> Steps = new List<CopilotStepAdvice>(4);
+        public List<HandCardAdvice> PlayableCardAdvices = new List<HandCardAdvice>(6);
         public List<DiceCellSummary> DiceRadar = new List<DiceCellSummary>(6);
         public List<MonsterThreatRow> MonsterRadar = new List<MonsterThreatRow>(8);
     }
 
     /// <summary>
-    /// Pure-C# real-time tactical copilot evaluator for the main board turn
-    /// (when no modal Relic/Shop/Fight/RemoteDice popup is open).
-    /// Computes exact 1d6 monster kill/counter-KO probabilities, effect card &amp; active skill timing,
-    /// and 1..6 dice landing expectations so the player always has live tactical guidance on the board.
+    /// Hero-aware main-board tactical copilot engine.
+    /// Uses each hero's dedicated <see cref="HeroTacticalProfile"/> coefficients and exact
+    /// <see cref="CardTacticalSpec"/> semantics (never misclassifying self-buffs like 王之力
+    /// or traps like 路障 as direct-damage spells!), outputs calibrated probabilities for
+    /// turn steps AND individual playable hand cards for pixel-accurate card box-framing.
     /// </summary>
     public static class BoardTurnAdvisor
     {
@@ -137,6 +157,12 @@ namespace XingShu.Advisor.Engine
             if (snap == null) return plan;
 
             HeroSnapshot self = snap.Self ?? new HeroSnapshot();
+            HeroTacticalProfile hero = HeroTacticalCatalog.GetHero(self.HeroId);
+            string heroName = !string.IsNullOrEmpty(hero.Name) && hero.HeroId > 0
+                ? hero.Name
+                : (string.IsNullOrEmpty(self.HeroName) ? "当前角色" : self.HeroName);
+            plan.HeroTag = $"{heroName} · {hero.ArchetypeTag}";
+
             double hpRatio = self.MaxHp > 0 ? (double)self.Hp / self.MaxHp : 1.0;
 
             // 1. Hand composition summary
@@ -149,11 +175,9 @@ namespace XingShu.Advisor.Engine
                 else effCnt++;
             }
             plan.HandComposition = $"手牌 {self.HandCount}/{self.HandLimit} (攻{atkCnt} 守{defCnt} 效{effCnt}) · 星币 {self.Gold}";
+            plan.BuildSummary = SummarizeBuild(self, hero);
 
-            // 2. Build archetype summary
-            plan.BuildSummary = SummarizeBuild(self);
-
-            // 3. Monster threat & kill probability radar (exact 1d6 convolution)
+            // 2. Exact 1d6 Monster Threat & Kill-Rate Radar
             var d6 = CombatAdvisorMath.DiscreteDist.Uniform(1, 6);
             var ourAtkDist = CombatAdvisorMath.DiscreteDist.Convolve(CombatAdvisorMath.DiscreteDist.Fixed(Math.Max(0, self.Atk)), d6);
             var ourDefDist = CombatAdvisorMath.DiscreteDist.Convolve(CombatAdvisorMath.DiscreteDist.Fixed(Math.Max(0, self.Def)), d6);
@@ -161,6 +185,7 @@ namespace XingShu.Advisor.Engine
             MonsterThreatRow nearestMonster = null;
             MonsterThreatRow killableNearby = null;
             MonsterThreatRow highThreatNearby = null;
+            MonsterThreatRow remoteSafeTarget = null;
 
             for (int i = 0; i < snap.Monsters.Count; i++)
             {
@@ -178,7 +203,7 @@ namespace XingShu.Advisor.Engine
                     counterKo = (1.0 - strike.KoProbability) * counter.KoProbability;
                 }
 
-                bool danger = counterKo >= 0.30 || (m.DistanceSteps <= 5 && m.Atk >= self.Def + 3 && hpRatio <= 0.65);
+                bool danger = counterKo >= 0.30 || (m.DistanceSteps <= 5 && m.Atk >= self.Def + 3 && hpRatio <= hero.HpSweetSpotRatio);
                 string tag = strike.KoProbability >= 0.70
                     ? "可斩杀"
                     : (danger ? "高危" : (strike.KoProbability >= 0.25 ? "可压血" : "平稳"));
@@ -212,9 +237,13 @@ namespace XingShu.Advisor.Engine
                 var r = plan.MonsterRadar[i];
                 if (killableNearby == null && r.DistanceSteps <= 7 && r.KillProb >= 0.50) killableNearby = r;
                 if (highThreatNearby == null && r.DistanceSteps <= 7 && r.IsDanger) highThreatNearby = r;
+                if (r.DistanceSteps > 2 && (remoteSafeTarget == null || r.Def < remoteSafeTarget.Def || (r.Def == remoteSafeTarget.Def && r.Hp < remoteSafeTarget.Hp)))
+                {
+                    remoteSafeTarget = r;
+                }
             }
 
-            // 4. 1..6 Dice Landing Expectimax Radar
+            // 3. 1..6 Dice Landing Expectimax Radar (using hero-specific MoveRouteScorer!)
             double bestDiceScore = double.NegativeInfinity;
             int bestDiceIdx = -1;
             int dangerDiceCount = 0;
@@ -222,14 +251,14 @@ namespace XingShu.Advisor.Engine
             {
                 var dp = snap.DicePreviews[i];
                 double util = MoveRouteScorer.EvaluateTileUtility(
-                    dp.TileLabel, dp.Flags, dp.MonsterHp, dp.MonsterAtk, self, snap.Round, out _);
+                    dp.TileLabel, dp.Flags, dp.MonsterHp, dp.MonsterAtk, self, snap.Round, out _, dp.DiceFace);
                 bool isDanger = util <= -0.60 || ((dp.Flags & MoveRouteScorer.FlagHasHazard) != 0);
                 if (isDanger) dangerDiceCount++;
                 var cell = new DiceCellSummary
                 {
                     DiceFace = dp.DiceFace,
                     EffectiveSteps = dp.EffectiveSteps,
-                    ShortTag = string.IsNullOrEmpty(dp.ShortTag) ? ToShortTag(dp.TileLabel) : dp.ShortTag,
+                    ShortTag = string.IsNullOrEmpty(dp.ShortTag) ? ToShortTag(dp.TileLabel, dp.Flags) : dp.ShortTag,
                     TileLabel = dp.TileLabel,
                     Utility = util,
                     IsDanger = isDanger,
@@ -246,148 +275,84 @@ namespace XingShu.Advisor.Engine
                 plan.DiceRadar[bestDiceIdx].IsBest = true;
             }
 
-            // 5. Teammate status summary
-            int lowHpAllies = 0;
-            int aliveAllies = 0;
+            // 4. Teammate status summary
+            int lowHpAllies = 0, aliveAllies = 0;
+            BoardTeammateInfo lowestAlly = null;
+            double lowestAllyRatio = 2.0;
             for (int i = 0; i < snap.Teammates.Count; i++)
             {
                 var tm = snap.Teammates[i];
                 if (!tm.IsAlive) continue;
                 aliveAllies++;
-                if (tm.MaxHp > 0 && (double)tm.Hp / tm.MaxHp <= 0.45) lowHpAllies++;
+                double r = (double)tm.Hp / Math.Max(1, tm.MaxHp);
+                if (r <= 0.50) lowHpAllies++;
+                if (r < lowestAllyRatio) { lowestAllyRatio = r; lowestAlly = tm; }
             }
             plan.TeamSummary = snap.Teammates.Count > 0
                 ? (lowHpAllies > 0 ? $"队友存活 {aliveAllies}/{snap.Teammates.Count} · {lowHpAllies} 人残血需支援" : $"队友状态良好（{aliveAllies}/{snap.Teammates.Count} 存活）")
                 : "单人 / 局势正常";
 
-            // 6. Generate actionable turn plan
+            // 5. Build Hero-Specific Action Queue + Per-Card Recommendations
             var candidates = new List<CopilotStepAdvice>(6);
             bool activeTurn = snap.IsMyTurn || snap.CanMoveNow || snap.CanUseSkillNow;
-            plan.PhaseLabel = activeTurn ? "我的回合" : (string.IsNullOrEmpty(snap.ActiveActorName) ? "等待回合" : $"观战 · {snap.ActiveActorName}");
+            plan.PhaseLabel = activeTurn ? "我的回合" : (string.IsNullOrEmpty(snap.ActiveActorName) ? "等待回合" : $"观战·{snap.ActiveActorName}");
 
             if (activeTurn)
             {
-                // A) Active skill opportunity
+                // A) Score EVERY playable effect card in hand using exact CardTacticalSpec & Hero weights!
+                EvaluatePlayableHandCards(
+                    snap, self, hero, hpRatio,
+                    nearestMonster, remoteSafeTarget, lowestAlly, lowestAllyRatio,
+                    bestDiceScore, bestDiceIdx, dangerDiceCount, plan.DiceRadar,
+                    plan.PlayableCardAdvices);
+
+                if (plan.PlayableCardAdvices.Count > 0 && plan.PlayableCardAdvices[0].IsRecommended)
+                {
+                    var topCard = plan.PlayableCardAdvices[0];
+                    string targetKey = topCard.CardGuid > 0 ? ("guid:" + topCard.CardGuid) : ("card:" + topCard.SlotIndex);
+                    candidates.Add(new CopilotStepAdvice
+                    {
+                        Kind = "effect_card",
+                        Badge = topCard.Badge,
+                        Title = $"出牌 [{topCard.Name}]",
+                        Detail = topCard.Reason,
+                        NativeTargetKey = targetKey,
+                        Score = topCard.Score,
+                    });
+                }
+
+                // B) Hero-Specific Active Skill Timing & Target Preview
                 if (snap.CanUseSkillNow && self.SkillCd <= 0)
                 {
-                    string skillDetail;
-                    double skillScore = 2.4;
-                    if (self.HeroId == 122) // Megath
-                    {
-                        skillDetail = self.HandCount >= 5
-                            ? $"手牌 {self.HandCount} 张，开技能可最大化轨道轰炸火力"
-                            : $"技能已就绪，手牌 {self.HandCount} 张（可先摸牌或视斩杀开炮）";
-                        skillScore = self.HandCount >= 5 ? 3.2 : 1.7;
-                    }
-                    else if (self.HeroId == 101) // Parunan shop
-                    {
-                        skillDetail = self.Gold >= 8 ? $"持有 {self.Gold} 星币，可远程开商店补强关键牌" : "星币偏少，可延后至攒够星币再开店";
-                        skillScore = self.Gold >= 8 ? 2.9 : 1.1;
-                    }
-                    else
-                    {
-                        skillDetail = "主动技能冷却已完毕，建议在掷骰移动前优先评估释放";
-                    }
+                    double skillScore = EvaluateHeroSkillTiming(
+                        hero, self, hpRatio,
+                        nearestMonster, remoteSafeTarget, lowestAlly, lowestAllyRatio,
+                        plan.PlayableCardAdvices,
+                        out string skillDetail, out string skillBadge);
 
                     candidates.Add(new CopilotStepAdvice
                     {
                         Kind = "skill",
-                        Badge = "技能就绪",
-                        Title = $"评估释放 [{self.HeroName}] 主动技能",
+                        Badge = skillBadge,
+                        Title = $"技能 [{hero.SkillName}]",
                         Detail = skillDetail,
                         NativeTargetKey = "skill",
                         Score = skillScore,
                     });
                 }
 
-                // B) Best playable effect card in hand
-                BoardHandCardInfo bestEff = null;
-                double bestEffScore = 0.0;
-                string bestEffReason = "";
-                for (int i = 0; i < snap.HandCards.Count; i++)
-                {
-                    var card = snap.HandCards[i];
-                    if (card == null || card.CardType == 1 || card.CardType == 2) continue;
-                    if (!card.IsPlayableNow) continue;
-
-                    double sc = card.BaseValue * 2.0;
-                    string reason = "效果牌可用，可提前触发收益";
-
-                    if (card.Role == 5 && card.BaseValue >= 0.85f) // Remote dice / teleport
-                    {
-                        bool worthControl = bestDiceScore >= 1.65 || dangerDiceCount >= 2;
-                        sc = worthControl ? 3.35 : 1.55;
-                        reason = worthControl
-                            ? (bestDiceIdx >= 0 ? $"精准直达 {plan.DiceRadar[bestDiceIdx].TileLabel}（或规避前方危险格）" : "可精准控点走高收益格")
-                            : "当前普通掷骰风险较低，遥控牌可留作关键控格";
-                    }
-                    else if (card.Role == 3) // Direct damage effect card
-                    {
-                        if (nearestMonster != null && nearestMonster.DistanceSteps <= 8)
-                        {
-                            sc = 3.10;
-                            reason = $"附近有 {nearestMonster.Name}（{nearestMonster.DistanceSteps}格 · {nearestMonster.Hp}血），先打直伤压血/斩杀";
-                        }
-                        else
-                        {
-                            sc = 1.30;
-                            reason = "射程内暂无近距高危怪，可留牌或先走近";
-                        }
-                    }
-                    else if (card.Role == 4) // Heal / buff
-                    {
-                        if (hpRatio <= 0.70)
-                        {
-                            sc = 3.25;
-                            reason = $"当前血量 {self.Hp}/{self.MaxHp} 偏低，优先回复保生存";
-                        }
-                        else
-                        {
-                            sc = 0.90;
-                            reason = "当前满血/健康，回复牌建议留到掉血后使用";
-                        }
-                    }
-                    else if (card.Role == 6) // Economy / draw
-                    {
-                        sc = self.HandCount < self.HandLimit ? 2.65 : 1.00;
-                        reason = self.HandCount < self.HandLimit ? "无损补经济/手牌，建议移动前打出" : "手牌已满，慎防爆牌";
-                    }
-                    else if (card.Role == 7) // Building
-                    {
-                        sc = 2.45;
-                        reason = "部署建筑推进地图进度或触发流派联动";
-                    }
-
-                    if (sc > bestEffScore)
-                    {
-                        bestEffScore = sc;
-                        bestEff = card;
-                        bestEffReason = reason;
-                    }
-                }
-
-                if (bestEff != null && bestEffScore >= 1.60)
-                {
-                    candidates.Add(new CopilotStepAdvice
-                    {
-                        Kind = "effect_card",
-                        Badge = "优先出牌",
-                        Title = $"打出效果牌 [{bestEff.Name}]",
-                        Detail = bestEffReason,
-                        NativeTargetKey = "card:" + bestEff.SlotIndex,
-                        Score = bestEffScore,
-                    });
-                }
-
-                // C) Roll & Move recommendation with 1..6 landing outlook
+                // C) Roll & Move step
                 if (snap.CanMoveNow)
                 {
                     string moveDetail;
                     if (bestDiceIdx >= 0)
                     {
                         var bestCell = plan.DiceRadar[bestDiceIdx];
-                        moveDetail = $"最优落点 {bestCell.DiceFace}点({bestCell.EffectiveSteps}步)→{bestCell.TileLabel}"
-                            + (dangerDiceCount > 0 ? $" · 注意 {dangerDiceCount} 个高危点数" : " · 前方路线安全");
+                        string stepStr = bestCell.EffectiveSteps != bestCell.DiceFace
+                            ? $"{bestCell.DiceFace}点({bestCell.EffectiveSteps}步)"
+                            : $"{bestCell.DiceFace}点";
+                        moveDetail = $"最优 {stepStr}→{bestCell.TileLabel}"
+                            + (dangerDiceCount > 0 ? $" · 注意{dangerDiceCount}个高危落点" : " · 路线整体安全");
                     }
                     else
                     {
@@ -401,40 +366,39 @@ namespace XingShu.Advisor.Engine
                         Title = "掷骰移动推进回合",
                         Detail = moveDetail,
                         NativeTargetKey = "move",
-                        Score = 2.15,
+                        Score = 2.05 * hero.MoveControlWeight,
                     });
                 }
 
-                // D) High-threat warning if dangerous monster is close
+                // D) High-threat warning if dangerous monster nearby
                 if (highThreatNearby != null)
                 {
                     candidates.Add(new CopilotStepAdvice
                     {
                         Kind = "danger",
                         Badge = "高危预警",
-                        Title = $"警惕 {highThreatNearby.Name}（{highThreatNearby.DistanceSteps}格 · {highThreatNearby.Hp}血）",
+                        Title = $"警惕 {highThreatNearby.Name}({highThreatNearby.DistanceSteps}格·{highThreatNearby.Hp}血)",
                         Detail = defCnt == 0
-                            ? $"手牌缺防御牌！反击阵亡风险 {highThreatNearby.CounterKoRisk * 100.0:0.#}%，避免硬碰"
-                            : $"手握 {defCnt} 张防御牌，留好防御费用防反击",
-                        Score = 2.50,
+                            ? $"缺防御牌！反击险 {highThreatNearby.CounterKoRisk * 100.0:0.#}%，避免贴脸"
+                            : $"手握 {defCnt} 张防御牌，注意留费防反击",
+                        Score = 2.35 * hero.HealSafetyWeight,
                         IsAlert = true,
                     });
                 }
             }
             else
             {
-                // Waiting turn: concise situational briefing
                 if (highThreatNearby != null)
                 {
                     candidates.Add(new CopilotStepAdvice
                     {
                         Kind = "danger",
                         Badge = "防御预案",
-                        Title = $"近距高危: {highThreatNearby.Name}（{highThreatNearby.DistanceSteps}格）",
+                        Title = $"近距高危: {highThreatNearby.Name}({highThreatNearby.DistanceSteps}格)",
                         Detail = defCnt > 0
-                            ? $"已备 {defCnt} 张防御牌 · 当前防御 {self.Def} · 血量 {self.Hp}/{self.MaxHp}"
-                            : $"当前无防御牌，若遭攻击优先评估闪避（血量 {self.Hp}/{self.MaxHp}）",
-                        Score = 3.0,
+                            ? $"已备 {defCnt} 张防御牌 · 血量 {self.Hp}/{self.MaxHp}"
+                            : $"当前无防御牌，遇袭优先看闪避（血{self.Hp}/{self.MaxHp}）",
+                        Score = 2.9,
                         IsAlert = true,
                     });
                 }
@@ -444,23 +408,24 @@ namespace XingShu.Advisor.Engine
                     {
                         Kind = "effect_card",
                         Badge = "下轮机会",
-                        Title = $"下回合可斩杀 {killableNearby.Name}（击飞 {killableNearby.KillProb * 100.0:0.#}%）",
-                        Detail = $"距离 {killableNearby.DistanceSteps} 格 · 怪 {killableNearby.Hp} 血 · 我方攻击 {self.Atk}",
-                        Score = 2.5,
+                        Title = $"下回合可斩 {killableNearby.Name}（{killableNearby.KillProb * 100.0:0.#}%）",
+                        Detail = $"距离 {killableNearby.DistanceSteps} 格 · 怪 {killableNearby.Hp} 血 · 我方攻 {self.Atk}",
+                        Score = 2.4,
                     });
                 }
 
                 candidates.Add(new CopilotStepAdvice
                 {
                     Kind = "defense_prep",
-                    Badge = "回合蓄力",
-                    Title = $"轮次 R{Math.Max(1, snap.Round)} · {self.HeroName} 状态稳定",
+                    Badge = "局势蓄力",
+                    Title = $"R{Math.Max(1, snap.Round)} · {heroName} [{hero.ArchetypeTag}]",
                     Detail = plan.HandComposition + (self.SkillCd == 0 ? " · 技能就绪" : $" · 技能CD {self.SkillCd}"),
-                    Score = 1.5,
+                    Score = 1.6,
                 });
             }
 
-            candidates.Sort((a, b) => b.Score.CompareTo(a.Score));
+            // Sort & compute calibrated softmax probabilities for Turn Action Queue!
+            NormalizeSteps(candidates, temperature: 0.72);
             int keep = Math.Min(3, candidates.Count);
             for (int i = 0; i < keep; i++)
             {
@@ -471,47 +436,359 @@ namespace XingShu.Advisor.Engine
             if (plan.Steps.Count > 0)
             {
                 var top = plan.Steps[0];
-                plan.Headline = $"{top.Badge}: {top.Title}";
-                plan.CompactTicker = $"{plan.PhaseLabel} · {top.Title}";
+                int pct = (int)Math.Round(top.Probability * 100.0);
+                plan.Headline = $"{top.Badge}: {top.Title} ({pct}%)";
+                plan.CompactTicker = $"{heroName} · {top.Title} {pct}%";
             }
             else
             {
                 plan.Headline = $"{plan.PhaseLabel} · 实时监控中";
-                plan.CompactTicker = $"{plan.PhaseLabel} · R{Math.Max(1, snap.Round)}";
+                plan.CompactTicker = $"{heroName} · R{Math.Max(1, snap.Round)}";
             }
 
             return plan;
         }
 
-        private static string SummarizeBuild(HeroSnapshot self)
+        private static void EvaluatePlayableHandCards(
+            BoardTurnSnapshot snap,
+            HeroSnapshot self,
+            HeroTacticalProfile hero,
+            double hpRatio,
+            MonsterThreatRow nearestMonster,
+            MonsterThreatRow remoteSafeTarget,
+            BoardTeammateInfo lowestAlly,
+            double lowestAllyRatio,
+            double bestDiceScore,
+            int bestDiceIdx,
+            int dangerDiceCount,
+            List<DiceCellSummary> diceRadar,
+            List<HandCardAdvice> outList)
         {
-            string hero = string.IsNullOrEmpty(self.HeroName) ? ChipPriorCatalog.GetHeroName(self.HeroId) : self.HeroName;
-            int chipCount = self.OwnedChipIds != null ? self.OwnedChipIds.Length : 0;
-            if (chipCount == 0)
+            outList.Clear();
+
+            for (int i = 0; i < snap.HandCards.Count; i++)
             {
-                return $"{hero} · 暂无筹码（开局发育期）";
+                var card = snap.HandCards[i];
+                if (card == null || !card.IsPlayableNow) continue;
+                var spec = HeroTacticalCatalog.GetCardSpec(card.CardId, card.CardType, card.Role);
+                if (spec.Role == CardSemanticRole.AttackBattle
+                    || spec.Role == CardSemanticRole.DefendBattle
+                    || spec.Role == CardSemanticRole.CounterReaction)
+                {
+                    continue;
+                }
+
+                double score = 0.6;
+                string reason = "可用效果牌";
+                string badge = "可出牌";
+
+                switch (spec.Role)
+                {
+                    case CardSemanticRole.CurseHotPotato:
+                        score = 4.20;
+                        badge = "必须甩出";
+                        reason = "回合末留手会扣血/受惩罚，务必优先打出";
+                        break;
+
+                    case CardSemanticRole.SelfAtkBuffHpCost:
+                        // e.g. 王之力 (-4HP, +5ATK for 3 turns)
+                        int remainHp = self.Hp - spec.SelfHpCost;
+                        if (remainHp <= 1)
+                        {
+                            score = 0.25;
+                            badge = "血量不足";
+                            reason = $"需耗{spec.SelfHpCost}血（剩{remainHp}血太危险），暂勿使用";
+                        }
+                        else if (hero.TargetPolicy == SkillTargetPolicy.RemoteNoCounterRangeGt2 && snap.CanUseSkillNow && remoteSafeTarget != null)
+                        {
+                            score = 3.65 * hero.SelfAtkBuffWeight;
+                            badge = "先手爆发";
+                            reason = $"耗{spec.SelfHpCost}血换+{spec.AtkGain}攻，配合[{hero.SkillName}]远程无反击打{remoteSafeTarget.Name}极强";
+                        }
+                        else if (hero.HeroId == 106) // 帕帕拉控半血被动!
+                        {
+                            score = 3.50 * hero.SelfAtkBuffWeight;
+                            badge = "控血核心";
+                            reason = $"耗{spec.SelfHpCost}血主动触发帕帕拉半血加攻并叠+{spec.AtkGain}攻";
+                        }
+                        else if (remainHp >= 4 && (nearestMonster != null && nearestMonster.DistanceSteps <= 7))
+                        {
+                            score = 2.45 * hero.SelfAtkBuffWeight;
+                            badge = "增伤爆发";
+                            reason = $"耗{spec.SelfHpCost}血换+{spec.AtkGain}攻(剩{remainHp}血安全)，备战附近{nearestMonster.Name}";
+                        }
+                        else
+                        {
+                            score = 1.35 * hero.SelfAtkBuffWeight;
+                            badge = "按需增伤";
+                            reason = $"耗{spec.SelfHpCost}血换+{spec.AtkGain}攻，建议等开技能/贴近目标前交";
+                        }
+                        break;
+
+                    case CardSemanticRole.DirectDamageMonster:
+                        MonsterThreatRow inRangeTarget = null;
+                        for (int m = 0; m < snap.Monsters.Count; m++)
+                        {
+                            var mon = snap.Monsters[m];
+                            if (mon.Hp > 0 && (spec.Range <= 0 || mon.DistanceSteps <= spec.Range))
+                            {
+                                if (inRangeTarget == null || mon.Hp < inRangeTarget.Hp)
+                                {
+                                    inRangeTarget = new MonsterThreatRow { Name = mon.Name, Hp = mon.Hp, DistanceSteps = mon.DistanceSteps };
+                                }
+                            }
+                        }
+                        if (inRangeTarget != null)
+                        {
+                            bool kills = spec.BaseDamage >= inRangeTarget.Hp;
+                            score = (kills ? 3.80 : 2.75) * hero.EffectDamageWeight;
+                            badge = kills ? "必杀直伤" : "优先直伤";
+                            reason = kills
+                                ? $"射程内可直杀 {inRangeTarget.Name}({inRangeTarget.DistanceSteps}格·{inRangeTarget.Hp}血)"
+                                : $"射程内命中 {inRangeTarget.Name}({inRangeTarget.DistanceSteps}格·{inRangeTarget.Hp}血) 造{spec.BaseDamage}伤";
+                        }
+                        else
+                        {
+                            score = 0.70;
+                            badge = "暂缺目标";
+                            reason = $"射程{spec.Range}格内暂无怪物，先移动接近再出";
+                        }
+                        break;
+
+                    case CardSemanticRole.RemoteDiceMove:
+                        bool worthCtrl = bestDiceScore >= 1.50 || dangerDiceCount >= 2 || hero.MoveControlWeight >= 1.45;
+                        score = (worthCtrl ? 3.05 : 1.50) * hero.MoveControlWeight;
+                        badge = worthCtrl ? "控格神卡" : "留作控点";
+                        reason = (worthCtrl && bestDiceIdx >= 0 && bestDiceIdx < diceRadar.Count)
+                            ? $"精准控点直达 {diceRadar[bestDiceIdx].TileLabel}（{hero.Name}机动系数×{hero.MoveControlWeight:0.0}）"
+                            : "当前普通掷骰风险较低，遥控牌可留作关键控格";
+                        break;
+
+                    case CardSemanticRole.HealSustain:
+                        bool needHeal = hpRatio <= hero.HpSweetSpotRatio || (lowestAlly != null && lowestAllyRatio <= 0.55);
+                        if (needHeal)
+                        {
+                            score = 3.15 * hero.HealSafetyWeight;
+                            badge = "优先续航";
+                            reason = hpRatio <= hero.HpSweetSpotRatio
+                                ? $"血量 {self.Hp}/{self.MaxHp} 低于{hero.Name}安全线，优先回复"
+                                : $"队友 {lowestAlly.HeroName} 残血({lowestAlly.Hp}/{lowestAlly.MaxHp})，建议救援";
+                        }
+                        else
+                        {
+                            score = 0.75 * hero.HealSafetyWeight;
+                            badge = "满血留牌";
+                            reason = "当前血线健康，回复牌留到掉血后使用";
+                        }
+                        break;
+
+                    case CardSemanticRole.CardDrawEconomy:
+                        score = (self.HandCount < self.HandLimit ? 2.65 : 0.90) * hero.EconomyShopWeight;
+                        badge = self.HandCount < self.HandLimit ? "补牌增益" : "防爆手牌";
+                        reason = self.HandCount < self.HandLimit
+                            ? "无损补牌/赚星币，建议移动前直接打出"
+                            : "手牌已满，先出牌腾位再补牌";
+                        break;
+
+                    case CardSemanticRole.BuildingCard:
+                        score = 2.85 * (spec.GrantsExtraPlay ? 1.15 : 1.0);
+                        badge = "不占出牌";
+                        reason = "部署建筑且本回合出牌数+1，移动前免费铺场";
+                        break;
+
+                    case CardSemanticRole.AllyBuff:
+                    case CardSemanticRole.SelfDefBuff:
+                        score = 2.10 * hero.DefenseReserveWeight;
+                        badge = "增益强化";
+                        reason = "为本轮交战提供攻防加成，可按节奏施放";
+                        break;
+
+                    case CardSemanticRole.TrapObstacle:
+                        // 路障 / 陷阱: lower priority unless free extra play (强化拒止) or monster close
+                        bool freePlay = spec.GrantsExtraPlay;
+                        bool monsterClose = nearestMonster != null && nearestMonster.DistanceSteps <= 5;
+                        score = freePlay ? 2.55 : (monsterClose ? 1.55 : 0.85);
+                        badge = freePlay ? "免费控场" : (monsterClose ? "卡位控怪" : "可留牌");
+                        reason = freePlay
+                            ? "放路障且出牌数+1，免费卡位/加速"
+                            : (monsterClose ? $"可卡住 {nearestMonster.Name}({nearestMonster.DistanceSteps}格) 前进路线" : "非刚需控场牌，可先留作关键卡位");
+                        break;
+
+                    default:
+                        score = 1.20;
+                        break;
+                }
+
+                if (spec.GrantsExtraPlay && score >= 1.2)
+                {
+                    score += 0.55;
+                }
+
+                outList.Add(new HandCardAdvice
+                {
+                    CardGuid = card.CardGuid,
+                    SlotIndex = card.SlotIndex,
+                    CardId = card.CardId,
+                    Name = card.Name,
+                    Score = score,
+                    Badge = badge,
+                    Reason = reason,
+                    IsRecommended = score >= 1.80,
+                });
             }
+
+            if (outList.Count == 0) return;
+
+            outList.Sort((a, b) => b.Score.CompareTo(a.Score));
+            // Compute softmax probability across playable cards + an implicit "save/skip card" baseline (1.65)
+            double baselineSkip = 1.65;
+            double maxS = Math.Max(baselineSkip, outList[0].Score);
+            double sum = Math.Exp(Math.Max(-20.0, (baselineSkip - maxS) / 0.70));
+            for (int i = 0; i < outList.Count; i++)
+            {
+                double e = Math.Exp(Math.Max(-20.0, (outList[i].Score - maxS) / 0.70));
+                outList[i].Probability = e;
+                sum += e;
+            }
+            for (int i = 0; i < outList.Count; i++)
+            {
+                outList[i].Probability /= Math.Max(sum, 1e-9);
+            }
+        }
+
+        private static double EvaluateHeroSkillTiming(
+            HeroTacticalProfile hero,
+            HeroSnapshot self,
+            double hpRatio,
+            MonsterThreatRow nearestMonster,
+            MonsterThreatRow remoteSafeTarget,
+            BoardTeammateInfo lowestAlly,
+            double lowestAllyRatio,
+            List<HandCardAdvice> playableCards,
+            out string detail,
+            out string badge)
+        {
+            badge = "技能就绪";
+            double baseScore = 2.25 * hero.SkillPriorityWeight;
+
+            switch (hero.TargetPolicy)
+            {
+                case SkillTargetPolicy.RemoteNoCounterRangeGt2:
+                    // 南希露 [远程侵入]
+                    bool hasAtkBuffReady = playableCards.Count > 0 && playableCards[0].CardId == 21004 && playableCards[0].IsRecommended;
+                    if (remoteSafeTarget != null)
+                    {
+                        detail = hasAtkBuffReady
+                            ? $"先交[王之力]再远程侵入 {remoteSafeTarget.Name}({remoteSafeTarget.DistanceSteps}格无反击)"
+                            : $"推荐目标 {remoteSafeTarget.Name}（{remoteSafeTarget.DistanceSteps}格免反击·防{remoteSafeTarget.Def}）";
+                        badge = hasAtkBuffReady ? "连招技能" : "推荐开技";
+                        return hasAtkBuffReady ? baseScore * 0.90 : baseScore * 1.15;
+                    }
+                    detail = "暂无 >2 格无反击怪物，注意近战反击风险";
+                    return baseScore * 0.75;
+
+                case SkillTargetPolicy.SelfBurstHighHand:
+                    if (hero.HeroId == 122) // 梅加斯
+                    {
+                        detail = self.HandCount >= 5
+                            ? $"手牌 {self.HandCount} 张，开[轨道轰炸]可打出高额炮击爆发"
+                            : $"当前仅 {self.HandCount} 张手牌，建议先攒牌再轰炸";
+                        badge = self.HandCount >= 5 ? "爆发开炮" : "攒牌待发";
+                        return self.HandCount >= 5 ? baseScore * 1.25 : baseScore * 0.65;
+                    }
+                    detail = $"手牌 {self.HandCount}/{self.HandLimit}，适合触发[{hero.SkillName}]循环";
+                    return baseScore;
+
+                case SkillTargetPolicy.SelfRichShop:
+                    detail = self.Gold >= 8
+                        ? $"持 {self.Gold} 星币，立即远程开店享受帕露南额外商品+返币"
+                        : $"星币仅 {self.Gold}，建议攒到 8+ 再开[网络购物]";
+                    badge = self.Gold >= 8 ? "远程扫店" : "攒币开店";
+                    return self.Gold >= 8 ? baseScore * 1.20 : baseScore * 0.60;
+
+                case SkillTargetPolicy.LowestHpAlly:
+                    if (lowestAlly != null && lowestAllyRatio <= 0.65)
+                    {
+                        detail = $"优先保队友 {lowestAlly.HeroName}（{lowestAlly.Hp}/{lowestAlly.MaxHp}）";
+                        badge = "救急技能";
+                        return baseScore * 1.25;
+                    }
+                    detail = "全队血线健康，可按 CD 节奏给前排挂盾/治愈";
+                    return baseScore * 0.90;
+
+                case SkillTargetPolicy.LowestHpKillable:
+                    if (nearestMonster != null && nearestMonster.DistanceSteps <= 7)
+                    {
+                        detail = $"优先点名 {nearestMonster.Name}（{nearestMonster.Hp}血·{nearestMonster.DistanceSteps}格）打爆发/处决";
+                        badge = "推荐开技";
+                        return baseScore * 1.15;
+                    }
+                    detail = "射程内暂无近距目标，可先走近再开技能";
+                    return baseScore * 0.75;
+
+                case SkillTargetPolicy.SelfLowHpThreshold:
+                    if (hero.HeroId == 106) // 帕帕拉
+                    {
+                        detail = hpRatio > 0.50
+                            ? "开[嘬你一口]压低血线触发半血+3攻并获得战斗吸血"
+                            : "已达半血爆发线，开技吸血续航极强";
+                        return baseScore * 1.10;
+                    }
+                    detail = $"[{hero.SkillName}]冷却完毕，配合当前血量 {self.Hp}/{self.MaxHp} 择机释放";
+                    return baseScore;
+
+                default:
+                    detail = $"[{hero.SkillName}]冷却就绪（{hero.Name}专属权重×{hero.SkillPriorityWeight:0.0}）";
+                    return baseScore;
+            }
+        }
+
+        private static void NormalizeSteps(List<CopilotStepAdvice> steps, double temperature)
+        {
+            if (steps == null || steps.Count == 0) return;
+            steps.Sort((a, b) => b.Score.CompareTo(a.Score));
+            double maxS = steps[0].Score;
+            double sum = 0.0;
+            for (int i = 0; i < steps.Count; i++)
+            {
+                double e = Math.Exp(Math.Max(-20.0, Math.Min(20.0, (steps[i].Score - maxS) / temperature)));
+                steps[i].Probability = e;
+                sum += e;
+            }
+            if (sum > 0.0)
+            {
+                for (int i = 0; i < steps.Count; i++) steps[i].Probability /= sum;
+            }
+        }
+
+        private static string SummarizeBuild(HeroSnapshot self, HeroTacticalProfile hero)
+        {
+            string name = hero.HeroId > 0 ? hero.Name : ChipPriorCatalog.GetHeroName(self.HeroId);
+            int chipCount = self.OwnedChipIds != null ? self.OwnedChipIds.Length : 0;
+            if (chipCount == 0) return $"{name} [{hero.ArchetypeTag}] · 开局发育期";
             int combinedMask = 0;
             for (int i = 0; i < self.OwnedChipIds.Length; i++)
             {
-                if (ChipPriorCatalog.TryGetChip(self.OwnedChipIds[i], out var cm))
-                {
-                    combinedMask |= cm.ArchetypeMask;
-                }
+                if (ChipPriorCatalog.TryGetChip(self.OwnedChipIds[i], out var cm)) combinedMask |= cm.ArchetypeMask;
             }
-            return $"{hero} · {chipCount}筹码 · 核心流派: {ChipPriorCatalog.FormatArchetypeTag(combinedMask)}";
+            return $"{name} [{hero.ArchetypeTag}] · {chipCount}筹码 ({ChipPriorCatalog.FormatArchetypeTag(combinedMask)})";
         }
 
-        private static string ToShortTag(string tileLabel)
+        private static string ToShortTag(string tileLabel, int flags)
         {
+            if ((flags & MoveRouteScorer.FlagHasMonster) != 0) return "怪";
+            if ((flags & MoveRouteScorer.FlagHasHazard) != 0) return "险";
             if (string.IsNullOrEmpty(tileLabel)) return "普";
             if (tileLabel.Contains("筹码")) return "筹";
-            if (tileLabel.Contains("商店")) return "商";
-            if (tileLabel.Contains("治疗")) return "治";
+            if (tileLabel.Contains("再动")) return "动";
+            if (tileLabel.Contains("商店") || tileLabel.Contains("贩卖")) return "商";
+            if (tileLabel.Contains("医院") || tileLabel.Contains("回血") || tileLabel.Contains("治疗")) return "医";
+            if (tileLabel.Contains("抽卡")) return "抽";
+            if (tileLabel.Contains("星币") || tileLabel.Contains("悬赏") || tileLabel.Contains("加油")) return "币";
             if (tileLabel.Contains("礼物")) return "礼";
-            if (tileLabel.Contains("追击") || tileLabel.Contains("陷阱")) return "险";
-            if (tileLabel.Contains("机关") || tileLabel.Contains("事件")) return "事";
-            if (tileLabel.Contains("训练")) return "训";
+            if (tileLabel.Contains("传送") || tileLabel.Contains("飞门") || tileLabel.Contains("跳跃")) return "传";
+            if (tileLabel.Contains("掉血") || tileLabel.Contains("陷阱") || tileLabel.Contains("突击") || tileLabel.Contains("炮台")) return "险";
+            if (tileLabel.Contains("事件") || tileLabel.Contains("命运") || tileLabel.Contains("机关") || tileLabel.Contains("训练") || tileLabel.Contains("占卜")) return "事";
             return "普";
         }
     }

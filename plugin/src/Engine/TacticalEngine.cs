@@ -46,6 +46,8 @@ namespace XingShu.Advisor.Engine
                     return CombatAdvisorMath.ScoreBattleCards(frame);
                 case DecisionKind.MoveDice:
                     return MoveRouteScorer.ScoreMoveDiceDecision(frame);
+                case DecisionKind.TargetSelect:
+                    return TargetSelectScorer.ScoreTargetDecision(frame);
                 default:
                     return new AdvisorResult { Kind = frame.Kind, FrameSignature = frame.Signature ?? "" };
             }

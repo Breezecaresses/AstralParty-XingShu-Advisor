@@ -147,6 +147,7 @@ namespace XingShu.Advisor.Engine
             };
 
             HeroSnapshot self = frame.Self ?? new HeroSnapshot();
+            HeroTacticalProfile heroProfile = HeroTacticalCatalog.GetHero(self.HeroId);
             bool hasHero = TryGetHero(self.HeroId, out HeroPriorEntry heroMeta);
             int heroMask = hasHero ? heroMeta.ArchetypeMask : (int)(ChipArchetypeFlags.Attack | ChipArchetypeFlags.Card);
 
@@ -230,8 +231,23 @@ namespace XingShu.Advisor.Engine
                 }
                 synScore = Math.Min(0.95, synHits * 0.26);
 
-                // 5) Round tempo adjustment (economy/card draw stronger early; raw combat/defense stronger late)
+                // 5) Hero bespoke profile bias & round tempo adjustment
                 double tempoScore = 0.0;
+                if ((chipMask & (int)(ChipArchetypeFlags.Card | ChipArchetypeFlags.Mark)) != 0)
+                    tempoScore += (heroProfile.EffectDamageWeight - 1.0) * 0.45;
+                if ((chipMask & (int)ChipArchetypeFlags.Skill) != 0)
+                    tempoScore += (heroProfile.SkillPriorityWeight - 1.0) * 0.45;
+                if ((chipMask & (int)ChipArchetypeFlags.Attack) != 0)
+                    tempoScore += (heroProfile.CombatAggression - 1.0) * 0.40;
+                if ((chipMask & (int)ChipArchetypeFlags.Defense) != 0)
+                    tempoScore += (heroProfile.DefenseReserveWeight - 1.0) * 0.40;
+                if ((chipMask & (int)ChipArchetypeFlags.Economy) != 0)
+                    tempoScore += (heroProfile.EconomyShopWeight - 1.0) * 0.45;
+                if ((chipMask & (int)ChipArchetypeFlags.Move) != 0)
+                    tempoScore += (heroProfile.MoveControlWeight - 1.0) * 0.45;
+                if ((chipMask & (int)ChipArchetypeFlags.Support) != 0)
+                    tempoScore += (heroProfile.HealSafetyWeight - 1.0) * 0.40;
+
                 if (frame.Round <= 4)
                 {
                     if ((chipMask & (int)(ChipArchetypeFlags.Economy | ChipArchetypeFlags.Card | ChipArchetypeFlags.Skill)) != 0)
@@ -245,10 +261,10 @@ namespace XingShu.Advisor.Engine
                         tempoScore -= 0.15;
                 }
 
-                // Low HP defensive value bump
-                if (self.MaxHp > 0 && self.Hp > 0 && (double)self.Hp / self.MaxHp <= 0.50)
+                // Low HP defensive value bump calibrated by hero's own sweet-spot ratio
+                if (self.MaxHp > 0 && self.Hp > 0 && (double)self.Hp / self.MaxHp <= heroProfile.HpSweetSpotRatio)
                 {
-                    if ((chipMask & (int)ChipArchetypeFlags.Defense) != 0) tempoScore += 0.28;
+                    if ((chipMask & (int)ChipArchetypeFlags.Defense) != 0) tempoScore += 0.28 * heroProfile.HealSafetyWeight;
                 }
 
                 // 6) Already-owned diminishing / duplicate guard
@@ -316,11 +332,13 @@ namespace XingShu.Advisor.Engine
             result.Ranked = scored;
             if (result.Top1 != null)
             {
-                string heroTag = hasHero ? heroMeta.Name : "当前角色";
+                string heroTag = heroProfile.HeroId > 0
+                    ? $"{heroProfile.Name}·{heroProfile.ArchetypeTag}"
+                    : (hasHero ? heroMeta.Name : "当前角色");
                 int pct = (int)Math.Round(result.Top1.Probability * 100.0);
                 result.Headline = result.Top1.ActionType == "reroll"
-                    ? $"建议刷新筹码（{pct}%）"
-                    : $"首选 [{result.Top1.Label}]（{pct}%）";
+                    ? $"[{heroProfile.Name}] 建议刷新筹码（{pct}%）"
+                    : $"[{heroProfile.Name}] 首选 [{result.Top1.Label}]（{pct}%）";
                 result.Summary = $"{heroTag} · {result.Top1.Reason}";
             }
             return result;

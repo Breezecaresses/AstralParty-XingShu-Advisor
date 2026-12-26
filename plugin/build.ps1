@@ -21,11 +21,13 @@ $pureSources = @(
     (Join-Path $pluginRoot "src\Protocol\DecisionFrame.cs"),
     (Join-Path $pluginRoot "src\Protocol\DecisionRecorder.cs"),
     (Join-Path $pluginRoot "src\Protocol\AdvisorTcpClient.cs"),
+    (Join-Path $pluginRoot "src\Engine\HeroTacticalCatalog.cs"),
     (Join-Path $pluginRoot "src\Engine\ChipPriorCatalog.cs"),
     (Join-Path $pluginRoot "src\Engine\ChipPriorCatalog.Generated.cs"),
     (Join-Path $pluginRoot "src\Engine\ShopScorer.cs"),
     (Join-Path $pluginRoot "src\Engine\CombatAdvisorMath.cs"),
     (Join-Path $pluginRoot "src\Engine\MoveRouteScorer.cs"),
+    (Join-Path $pluginRoot "src\Engine\TargetSelectScorer.cs"),
     (Join-Path $pluginRoot "src\Engine\BoardTurnAdvisor.cs"),
     (Join-Path $pluginRoot "src\Engine\TacticalEngine.cs"),
     (Join-Path $pluginRoot "tests\AdvisorEngineTests.cs")
@@ -67,7 +69,7 @@ if ($DeployLocal) {
     $manifest = [ordered]@{
         id = "xingshu.advisor"
         name = $pluginName
-        version = "0.2.0"
+        version = "0.3.0"
         file = "XingShu.Advisor.dll"
         assembly = "XingShu.Advisor"
         sha256 = $sha
@@ -75,5 +77,5 @@ if ($DeployLocal) {
     } | ConvertTo-Json -Depth 4
     $manifestPath = Join-Path $pluginFolder "plugin.json"
     [System.IO.File]::WriteAllText($manifestPath, $manifest, [System.Text.UTF8Encoding]::new($false))
-    Write-Host "[DEPLOY] Installed XingShu.Advisor v0.2.0 -> $pluginFolder"
+    Write-Host "[DEPLOY] Installed XingShu.Advisor v0.3.0 -> $pluginFolder"
 }

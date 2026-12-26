@@ -5,15 +5,9 @@ using XingShu.Advisor.Protocol;
 namespace XingShu.Advisor.Engine
 {
     /// <summary>
-    /// Tile &amp; 2-step Expectimax move scorer for remote dice / fixed dice / fork choices.
-    /// LegalAction fields for DecisionKind.MoveDice:
-    ///   Index = dice slot index (0-based)
-    ///   ItemId = dice point (1..N)
-    ///   AuxInt1 = best target landId
-    ///   AuxInt2 = best target tileType int (maps to Astral Party LandType)
-    ///   AuxInt3 = bitflags: bit0=hasMonster, bit1=hasHazard, bit2=hasAlly, bit3=isStoppable, bit4=hasFork
-    ///   AuxFloat1 = monsterHp (0 if none)
-    ///   AuxFloat2 = monsterAtk (0 if none)
+    /// Hero-aware tile &amp; Expectimax move scorer for remote dice / fixed dice / normal 1..6 landing radar.
+    /// Recognizes all 29 official Astral Party LandType categories and scales tile utility by each
+    /// hero's bespoke <see cref="HeroTacticalProfile"/> weights (economy, heal sweet-spot, events, speed, aggression).
     /// </summary>
     public static class MoveRouteScorer
     {
@@ -23,10 +17,6 @@ namespace XingShu.Advisor.Engine
         public const int FlagStoppable = 1 << 3;
         public const int FlagHasFork = 1 << 4;
 
-        /// <summary>
-        /// Pure board-graph forward walker (up to maxDice steps) returning all reachable destination landIds per dice point.
-        /// Used by both runtime scanner and unit tests.
-        /// </summary>
         public static Dictionary<int, List<int>> EnumerateReachableByStep(
             Dictionary<int, List<int>> adjacency,
             int startNodeId,
@@ -104,9 +94,11 @@ namespace XingShu.Advisor.Engine
             float monsterAtk,
             HeroSnapshot self,
             int round,
-            out string reason)
+            out string reason,
+            int diceFace = 0)
         {
             self = self ?? new HeroSnapshot();
+            HeroTacticalProfile hero = HeroTacticalCatalog.GetHero(self.HeroId);
             double hpRatio = self.MaxHp > 0 ? (double)self.Hp / self.MaxHp : 1.0;
             bool hasMonster = (flags & FlagHasMonster) != 0;
             bool hasHazard = (flags & FlagHasHazard) != 0;
@@ -116,92 +108,120 @@ namespace XingShu.Advisor.Engine
             double score = 0.0;
             reason = string.IsNullOrEmpty(t) ? "常规前进落点" : t;
 
-            // High-value PVE tiles by localized or enum name
+            // Recognize all 29 official Astral Party LandType labels with hero-specific weights!
             if (ContainsAny(t, "筹码", "Relic"))
             {
-                score += 2.35;
-                reason = "落点筹码格（核心成长收益极高）";
+                score += 2.55;
+                reason = "筹码格（核心成长收益最高）";
             }
-            else if (ContainsAny(t, "商店", "Shop", "Vendor", "BuildingShop"))
+            else if (ContainsAny(t, "再动", "MoveAgain"))
+            {
+                score += 1.95 * hero.MoveControlWeight;
+                reason = "再动格（额外行动回合，节奏极强）";
+            }
+            else if (ContainsAny(t, "商店", "贩卖机", "建筑商店", "Shop", "Pveshop", "Vendor", "BuildingShop"))
             {
                 if (self.Gold >= 8)
                 {
-                    score += 1.75;
-                    reason = $"商店格（持有{self.Gold}星币可采购补强）";
+                    score += 1.75 * hero.EconomyShopWeight;
+                    reason = $"商店格（持{self.Gold}星币 · {hero.Name}购物权重×{hero.EconomyShopWeight:0.0}）";
                 }
                 else
                 {
-                    score += 0.55;
-                    reason = $"商店格（星币仅{self.Gold}，收益一般）";
+                    score += 0.55 * hero.EconomyShopWeight;
+                    reason = $"商店格（星币仅{self.Gold}，暂缺购买力）";
                 }
             }
-            else if (ContainsAny(t, "治疗", "医院", "恢复", "Heal", "Hospital", "Recover"))
+            else if (ContainsAny(t, "医院", "回血", "治疗", "恢复", "Heal", "Hospital", "Recover"))
             {
-                if (hpRatio <= 0.65)
+                if (hpRatio <= hero.HpSweetSpotRatio)
                 {
-                    score += 2.10;
-                    reason = $"低血量（{self.Hp}/{self.MaxHp}）优先踩治疗续航";
+                    score += 2.15 * hero.HealSafetyWeight;
+                    reason = $"血线偏低({self.Hp}/{self.MaxHp})，优先踩{t}续航";
                 }
                 else
                 {
-                    score += 0.40;
-                    reason = "当前血量健康，治疗格收益较低";
+                    score += 0.30 * hero.HealSafetyWeight;
+                    reason = hero.HeroId == 106 ? "帕帕拉控血期，无需急着回满" : "血量健康，治疗格收益一般";
                 }
             }
-            else if (ContainsAny(t, "礼物", "宝箱", "星币", "Gift", "Coin", "Gold", "Draw", "Card"))
+            else if (ContainsAny(t, "抽卡", "礼物", "星币", "悬赏", "加油站", "DrawCard", "Gift", "RollGold", "OfferAreward", "FillingStation"))
             {
-                score += round <= 5 ? 1.25 : 0.95;
-                reason = "资源/补牌格，稳定提升经济与手牌";
+                double baseR = ContainsAny(t, "抽卡", "DrawCard")
+                    ? (self.HandCount < self.HandLimit ? 1.55 * hero.EffectDamageWeight : 0.45)
+                    : (1.30 * hero.EconomyShopWeight);
+                score += (round <= 5 ? baseR * 1.15 : baseR);
+                reason = $"{t}格，稳定补强手牌/经济";
             }
-            else if (ContainsAny(t, "事件", "问号", "Event", "Gimmick", "MindTraining"))
+            else if (ContainsAny(t, "事件", "命运", "占卜", "机关", "训练", "彩票", "赌博", "Event", "Destiny", "Divination", "Gimmick", "MindTraining", "Lottery", "Gamble"))
             {
-                score += 0.70;
-                reason = "事件/机关格，中高波动收益";
+                double evMult = hero.TargetPolicy == SkillTargetPolicy.SelfEventTrigger ? 1.85 : 1.0; // 芬妮事件额外+3星币!
+                score += 0.85 * evMult;
+                reason = hero.TargetPolicy == SkillTargetPolicy.SelfEventTrigger
+                    ? $"芬妮专属高收益：{t}格触发被动赚星币"
+                    : $"{t}格，中高波动收益";
             }
-            else if (ContainsAny(t, "陷阱", "扣血", "Pursuit", "Trap", "Damage"))
+            else if (ContainsAny(t, "传送", "跳跃", "飞门", "Portal", "Jump", "Pursuit"))
             {
-                score -= 1.25;
-                reason = "危险惩罚格，建议规避";
+                score += 0.80 * hero.MoveControlWeight;
+                reason = $"{t}格，快速跨区机动";
+            }
+            else if (ContainsAny(t, "掉血", "陷阱", "突击", "炮台", "BloodLoss", "MonsterPursuit", "Trap", "Battery"))
+            {
+                score -= 1.40 * hero.HealSafetyWeight;
+                reason = $"危险{t}格，建议规避";
             }
             else
             {
-                score += 0.35;
+                score += 0.30;
             }
 
-            // Monster evaluation: killable monster = high reward; lethal monster = heavy penalty!
+            // Hero-specific exact dice face bonuses (e.g. 蓝海晴 6点 +6星币, 远野汉娜 >=6点 +1星币)
+            if (hero.HeroId == 114 && diceFace == 6)
+            {
+                score += 0.95;
+                reason += " · 蓝海晴6点+6星币";
+            }
+            else if (hero.HeroId == 305 && diceFace >= 6)
+            {
+                score += 0.45;
+                reason += " · 汉娜高点+星币";
+            }
+
+            // Monster evaluation scaled by hero CombatAggression
             if (hasMonster)
             {
                 double estOurAtk = self.Atk + 3.5;
                 double estMonsterAtk = (monsterAtk > 0 ? monsterAtk : 3.0) + 3.5;
                 bool likelyKill = monsterHp > 0 && estOurAtk >= monsterHp + 1.0;
-                bool dangerToUs = self.Hp > 0 && estMonsterAtk - (self.Def + 3.5) >= self.Hp * 0.75;
+                bool dangerToUs = self.Hp > 0 && estMonsterAtk - (self.Def + 3.5) >= self.Hp * 0.72;
 
                 if (likelyKill && !dangerToUs)
                 {
-                    score += 1.65;
+                    score += 1.65 * hero.CombatAggression;
                     reason = $"可击倒路径怪物（怪{monsterHp:0}血），收益高";
                 }
                 else if (dangerToUs)
                 {
-                    score -= 2.40;
-                    reason = $"路径有高威胁怪物（攻{monsterAtk:0}），易被反杀";
+                    score -= 2.40 * hero.HealSafetyWeight;
+                    reason = $"路径高危怪物（攻{monsterAtk:0}），易被反杀";
                 }
                 else
                 {
-                    score += 0.30;
-                    reason = $"路径遇怪（{monsterHp:0}血），可消耗压血";
+                    score += 0.25 * hero.CombatAggression;
+                    reason = $"路径遇怪（{monsterHp:0}血），可压血交互";
                 }
             }
 
             if (hasHazard)
             {
                 score -= 1.35;
-                reason += " · 注意地面召唤物/陷阱";
+                reason += " · 注意陷阱/路障";
             }
 
-            if (hasAlly && hpRatio <= 0.7)
+            if (hasAlly && (hero.TargetPolicy == SkillTargetPolicy.LowestHpAlly || hero.HeroId == 304 || hero.HeroId == 305))
             {
-                score += 0.25;
+                score += 0.45;
             }
 
             return score;
@@ -217,6 +237,7 @@ namespace XingShu.Advisor.Engine
             };
 
             HeroSnapshot self = frame.Self ?? new HeroSnapshot();
+            HeroTacticalProfile hero = HeroTacticalCatalog.GetHero(self.HeroId);
             var recs = new List<ActionRecommendation>(frame.Actions.Count);
 
             for (int i = 0; i < frame.Actions.Count; i++)
@@ -230,10 +251,10 @@ namespace XingShu.Advisor.Engine
                     act.AuxFloat2,
                     self,
                     frame.Round,
-                    out string reason);
+                    out string reason,
+                    diceFace: act.ItemId);
 
-                // Slight tempo bonus for covering more distance when all else is equal
-                double tempo = act.ItemId * 0.04;
+                double tempo = act.ItemId * 0.04 * hero.MoveControlWeight;
                 double total = tileScore + tempo;
 
                 recs.Add(new ActionRecommendation
@@ -247,7 +268,7 @@ namespace XingShu.Advisor.Engine
                 });
             }
 
-            ChipPriorCatalog.SoftmaxAndSort(recs, temperature: 0.75);
+            ChipPriorCatalog.SoftmaxAndSort(recs, temperature: 0.72);
             for (int i = 0; i < recs.Count; i++)
             {
                 if (i == 0) recs[i].Badge = "最优落点";
@@ -260,7 +281,7 @@ namespace XingShu.Advisor.Engine
             if (result.Top1 != null)
             {
                 int pct = (int)Math.Round(result.Top1.Probability * 100.0);
-                result.Headline = $"推荐选 {result.Top1.ItemId} 点（{pct}%）";
+                result.Headline = $"[{hero.Name}] 推荐选 {result.Top1.ItemId} 点（{pct}%）";
                 result.Summary = result.Top1.Reason;
             }
             return result;

@@ -14,6 +14,7 @@ namespace XingShu.Advisor.Protocol
         FightCard = 4,
         FightDefendDodge = 5,
         MoveDice = 6,
+        TargetSelect = 7,
     }
 
     public sealed class HeroSnapshot

@@ -7,7 +7,8 @@ namespace XingShu.Advisor.UI
     /// <summary>
     /// XingShu r8.93 PR #13 Opaque Comic-Sticker Chrome helper for FairyGUI in-game overlays.
     /// Uses saturated opaque surfaces immune to Unity Linear-space greying, white die-cut rims,
-    /// crisp dark ink borders, semantic left accent stripes, and native game font with dark stroke.
+    /// crisp dark ink borders, semantic left accent stripes, tactical lock-on box frames, and
+    /// native game font with dark stroke.
     /// </summary>
     public static class AdvisorComicChrome
     {
@@ -17,6 +18,7 @@ namespace XingShu.Advisor.UI
         public static readonly Color Card = Hex(0x3B3552);
         public static readonly Color CardHover = Hex(0x474062);
         public static readonly Color Header = Hex(0x231F32);
+        public static readonly Color HeaderSub = Hex(0x1C1829);
         public static readonly Color ButtonIdle = Hex(0x4A4460);
         public static readonly Color Ink = Hex(0x17141F);
         public static readonly Color Contour = Hex(0x2B1F24);
@@ -38,6 +40,7 @@ namespace XingShu.Advisor.UI
         public static readonly Color SkySoft = Hex(0x9BD9FF);
         public static readonly Color Cyan = Hex(0x24B8CE);
         public static readonly Color CyanDeep = Hex(0x1F4C5D);
+        public static readonly Color CyanSoft = Hex(0xA6F4FF);
         public static readonly Color Crimson = Hex(0xF0323C);
         public static readonly Color CrimsonDeep = Hex(0x661E2C);
         public static readonly Color CrimsonSoft = Hex(0xFFD4D8);
@@ -65,6 +68,89 @@ namespace XingShu.Advisor.UI
             g.DrawRoundRect(Math.Max(1f, w), Math.Max(1f, h), fill, new[] { r, r, r, r });
             parent.AddChild(g);
             return g;
+        }
+
+        /// <summary>
+        /// Draws a high-visibility tactical lock-on box frame around any card, monster portrait,
+        /// chip, or button: dark ink contrast rim + colored perimeter border + subtle translucent
+        /// highlight tint + bold corner L-brackets. Strictly touchable=false.
+        /// </summary>
+        public static void AddTacticalBoxFrame(
+            GComponent parent,
+            float x,
+            float y,
+            float w,
+            float h,
+            Color accentColor,
+            float thickness = 3.5f,
+            float cornerLen = 14f,
+            float fillAlpha = 0.09f)
+        {
+            if (parent == null || w < 12f || h < 12f) return;
+
+            float t = Math.Max(2f, thickness);
+            float inkPad = Math.Max(1.5f, t * 0.45f);
+            float cLen = Math.Min(cornerLen, Math.Min(w, h) * 0.30f);
+            float cThick = t * 1.45f;
+
+            // Subtle inner tint fill so the framed target stands out cleanly
+            if (fillAlpha > 0.005f)
+            {
+                var tint = new GGraph { touchable = false };
+                tint.SetXY(x + t, y + t);
+                tint.SetSize(Math.Max(2f, w - t * 2f), Math.Max(2f, h - t * 2f));
+                tint.DrawRect(Math.Max(2f, w - t * 2f), Math.Max(2f, h - t * 2f), 0, Color.clear,
+                    new Color(accentColor.r, accentColor.g, accentColor.b, fillAlpha));
+                parent.AddChild(tint);
+            }
+
+            // Outer dark ink contrast border (keeps bright gold/cyan crisp over bright card art)
+            var outerInk = new GGraph { touchable = false };
+            outerInk.SetXY(x - inkPad, y - inkPad);
+            outerInk.SetSize(w + inkPad * 2f, h + inkPad * 2f);
+            outerInk.DrawRect(w + inkPad * 2f, h + inkPad * 2f, Mathf.RoundToInt(t + inkPad * 1.5f), Ink, Color.clear);
+            parent.AddChild(outerInk);
+
+            // Primary glowing accent border
+            var mainBox = new GGraph { touchable = false };
+            mainBox.SetXY(x, y);
+            mainBox.SetSize(w, h);
+            mainBox.DrawRect(w, h, Mathf.RoundToInt(t), accentColor, Color.clear);
+            parent.AddChild(mainBox);
+
+            // Bold L-shaped tactical corner brackets for unmistakable lock-on framing
+            if (cLen >= 6f)
+            {
+                // Top-left
+                AddRoundRect(parent, x - 1f, y - 1f, cLen, cThick, Edge, 1.5f);
+                AddRoundRect(parent, x - 1f, y - 1f, cThick, cLen, Edge, 1.5f);
+                // Top-right
+                AddRoundRect(parent, x + w - cLen + 1f, y - 1f, cLen, cThick, Edge, 1.5f);
+                AddRoundRect(parent, x + w - cThick + 1f, y - 1f, cThick, cLen, Edge, 1.5f);
+                // Bottom-left
+                AddRoundRect(parent, x - 1f, y + h - cThick + 1f, cLen, cThick, Edge, 1.5f);
+                AddRoundRect(parent, x - 1f, y + h - cLen + 1f, cThick, cLen, Edge, 1.5f);
+                // Bottom-right
+                AddRoundRect(parent, x + w - cLen + 1f, y + h - cThick + 1f, cLen, cThick, Edge, 1.5f);
+                AddRoundRect(parent, x + w - cThick + 1f, y + h - cLen + 1f, cThick, cLen, Edge, 1.5f);
+            }
+        }
+
+        public static void AddProgressBar(
+            GComponent parent,
+            float x,
+            float y,
+            float w,
+            float h,
+            double ratio,
+            Color fillColor,
+            Color trackColor)
+        {
+            float r = h * 0.5f;
+            AddRoundRect(parent, x, y, w, h, trackColor, r);
+            float clamped = Mathf.Clamp01((float)ratio);
+            float fw = Mathf.Clamp(clamped * w, Math.Min(w, h), w);
+            AddRoundRect(parent, x, y, fw, h, fillColor, r);
         }
 
         /// <summary>
@@ -105,7 +191,6 @@ namespace XingShu.Advisor.UI
                 AddRoundRect(parent, x + inset, y + inset, innerW, hh, Header, Math.Max(2f, corner - inset));
                 if (hh < innerH - 2f)
                 {
-                    // Square off bottom of header & draw crisp ink divider
                     AddRoundRect(parent, x + inset, y + inset + hh - 6f, innerW, 6f, Header, 0f);
                     AddRoundRect(parent, x + inset, y + inset + hh, innerW, 1.5f, Ink, 0f);
                 }
@@ -151,8 +236,8 @@ namespace XingShu.Advisor.UI
             if (dieCut)
             {
                 AddRoundRect(parent, x, y, w, h, Ink, r);
-                AddRoundRect(parent, x + 1.2f, y + 1.2f, w - 2.4f, h - 2.4f, Edge, Math.Max(1f, r - 1.2f));
-                AddRoundRect(parent, x + 2.4f, y + 2.4f, w - 4.8f, h - 4.8f, fillColor, Math.Max(1f, r - 2.4f));
+                AddRoundRect(parent, x + 1.4f, y + 1.4f, w - 2.8f, h - 2.8f, Edge, Math.Max(1f, r - 1.4f));
+                AddRoundRect(parent, x + 2.8f, y + 2.8f, w - 5.6f, h - 5.6f, fillColor, Math.Max(1f, r - 2.8f));
             }
             else
             {

@@ -29,6 +29,7 @@ namespace XingShu.Advisor.Scanners
         private string _lastPopupSig = "";
         private DecisionKind _lastKind = DecisionKind.None;
         private string _lastBoardPhase = "";
+        private string _lastHeroTag = "";
         private bool _sessionHidden;
         private long _lastSessionRoomId;
 
@@ -49,8 +50,9 @@ namespace XingShu.Advisor.Scanners
                 string scene = _lastKind != DecisionKind.None
                     ? ("决策: " + _lastKind)
                     : (!string.IsNullOrEmpty(_lastBoardPhase) ? ("对局: " + _lastBoardPhase) : "等待进入对局");
+                string heroPart = !string.IsNullOrEmpty(_lastHeroTag) ? (" · " + _lastHeroTag) : "";
                 string hid = _sessionHidden ? " · 浮窗已暂隐" : "";
-                return $"{eng} · {scene}{rec}{hid}";
+                return $"{eng} · {scene}{heroPart}{rec}{hid}";
             }
         }
 
@@ -121,8 +123,8 @@ namespace XingShu.Advisor.Scanners
                 _config.Save();
                 return;
             }
-            _tcpClient.Configure(false, _config.SidecarHost, _config.SidecarPort, "0.2.0");
-            _tcpClient.Configure(true, _config.SidecarHost, _config.SidecarPort, "0.2.0");
+            _tcpClient.Configure(false, _config.SidecarHost, _config.SidecarPort, "0.3.0");
+            _tcpClient.Configure(true, _config.SidecarHost, _config.SidecarPort, "0.3.0");
             _lastSubmittedSig = "";
             _nextScanTime = 0f;
         }
@@ -131,7 +133,7 @@ namespace XingShu.Advisor.Scanners
         {
             if (_config == null) return;
             if (_recorder != null) _recorder.Enabled = _config.RecordDecisionFrames;
-            _tcpClient?.Configure(_config.Enabled && _config.EnableOnnxSidecar, _config.SidecarHost, _config.SidecarPort, "0.2.0");
+            _tcpClient?.Configure(_config.Enabled && _config.EnableOnnxSidecar, _config.SidecarHost, _config.SidecarPort, "0.3.0");
             _copilot?.ForceRefresh();
             _nextScanTime = 0f;
             if (!_config.Enabled)
@@ -208,15 +210,18 @@ namespace XingShu.Advisor.Scanners
                     {
                         boardPlan = BoardTurnAdvisor.Evaluate(boardScan.Snapshot);
                         _lastBoardPhase = boardPlan.PhaseLabel;
+                        _lastHeroTag = boardPlan.HeroTag;
                     }
                     else
                     {
                         _lastBoardPhase = "";
+                        _lastHeroTag = "";
                     }
                 }
                 else
                 {
                     _lastBoardPhase = "";
+                    _lastHeroTag = "";
                 }
 
                 // 3) Render Native Highlight Overlay (popup takes precedence over main-turn hand badge)

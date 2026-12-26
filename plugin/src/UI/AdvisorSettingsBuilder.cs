@@ -36,6 +36,7 @@ namespace XingShu.Advisor.UI
         private Text _scaleValueText;
 
         private Toggle _boardTurnToggle;
+        private Toggle _targetToggle;
         private Toggle _chipToggle;
         private Toggle _shopToggle;
         private Toggle _combatToggle;
@@ -63,7 +64,7 @@ namespace XingShu.Advisor.UI
 
             Text title = XingShuCenterPluginHost.CreateLabel(
                 headerCard, "Title",
-                "星枢战术顾问 v0.2 · 局内副驾驶与 AI 决策引擎",
+                "星枢战术顾问 v0.3 · 全角色专属系数与局内副驾驶",
                 18, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             PlaceTopLeft(title.rectTransform, new Vector2(20f, -12f), new Vector2(460f, 28f));
 
@@ -81,7 +82,7 @@ namespace XingShu.Advisor.UI
 
             Text subtitle = XingShuCenterPluginHost.CreateLabel(
                 headerCard, "Description",
-                $"严格只读策略建议（零自动点击 / 零改包）。内置全服 {ChipPriorCatalog.PriorMatchSampleCount} 场脱敏先验，支持局内副驾驶浮窗与 Phase 2 本地 ONNX 侧车。",
+                $"严格只读策略建议（零自动点击 / 零改包）。全 38 名角色独立推荐系数 + 全服 {ChipPriorCatalog.PriorMatchSampleCount} 场先验 + 手牌/目标框选概率 + Phase 2 ONNX。",
                 12, TextSecondary, TextAnchor.UpperLeft);
             PlaceStretchTop(subtitle.rectTransform, 44f, 34f, 40f);
 
@@ -127,7 +128,7 @@ namespace XingShu.Advisor.UI
                 v => { _config.ShowHud = v; if (v) _loopGetter?.Invoke()?.SetSessionHidden(false); _config.Save(); });
 
             _badgesToggle = AddToggle(copilotCard, "NativeBadgesToggle",
-                "在筹码 / 商店 / 战斗 / 遥控骰及手牌上叠加 Top-K 漫画贴纸徽章",
+                "在手牌 / 选目标 / 筹码 / 商店 / 战斗 / 遥控骰上叠加框选高亮与概率贴纸",
                 88f, _config.ShowNativeBadges,
                 v => { _config.ShowNativeBadges = v; _config.Save(); });
 
@@ -160,39 +161,44 @@ namespace XingShu.Advisor.UI
                 out _scaleValueText);
 
             // =================================================================
-            // Card 3: Core Tactical Modules (Phase 1 Rules + Exact Math)
+            // Card 3: Core Tactical Modules (Phase 1 Per-Hero Rules + Exact Math)
             // =================================================================
-            GameObject scenesCard = XingShuCenterPluginHost.CreateCard(content, "Card_AdvisorScenes", 248f, accentHeader: false);
+            GameObject scenesCard = XingShuCenterPluginHost.CreateCard(content, "Card_AdvisorScenes", 286f, accentHeader: false);
 
             Text scenesTitle = XingShuCenterPluginHost.CreateLabel(
                 scenesCard, "ScenesTitle",
-                "核心战术推演场景（Phase 1 实时规则与精确数学）",
+                "核心战术推演场景（全 38 角色专属系数与精确数学）",
                 16, TextPrimary, TextAnchor.MiddleLeft, FontStyle.Bold);
             PlaceTopLeft(scenesTitle.rectTransform, new Vector2(20f, -12f), new Vector2(460f, 26f));
 
             _boardTurnToggle = AddToggle(scenesCard, "BoardTurnToggle",
-                "主回合副驾驶（效果牌出牌时机 / 主动技能 / 1–6 点落点雷达 / 怪物威胁）",
+                "主回合副驾驶（手牌框选+概率 / 主动技能连招 / 1–6 点真实地块雷达 / 怪物威胁）",
                 50f, _config.EnableBoardTurnAdvisor,
                 v => { _config.EnableBoardTurnAdvisor = v; _config.Save(); });
 
+            _targetToggle = AddToggle(scenesCard, "TargetAdvisorToggle",
+                "技能 / 卡牌目标指定推荐（选怪与选队友框选 + 概率，支持南希露远程免反击等专属逻辑）",
+                88f, _config.EnableTargetAdvisor,
+                v => { _config.EnableTargetAdvisor = v; _config.Save(); });
+
             _chipToggle = AddToggle(scenesCard, "ChipAdvisorToggle",
-                "筹码三选一推荐 & 刷新期望建议（融合角色亲和度与流派联动）",
-                88f, _config.EnableChipAdvisor,
+                "筹码三选一推荐 & 刷新期望建议（融合角色专属系数、亲和度与流派联动）",
+                126f, _config.EnableChipAdvisor,
                 v => { _config.EnableChipAdvisor = v; _config.Save(); });
 
             _shopToggle = AddToggle(scenesCard, "ShopAdvisorToggle",
-                "商店购牌性价比、免费卡优先与星币经济评估",
-                126f, _config.EnableShopAdvisor,
+                "商店购牌性价比、免费卡优先与角色经济曲线评估",
+                164f, _config.EnableShopAdvisor,
                 v => { _config.EnableShopAdvisor = v; _config.Save(); });
 
             _combatToggle = AddToggle(scenesCard, "CombatAdvisorToggle",
                 "战斗防/闪存活率、挑战击飞/反击风险与战斗牌边际收益",
-                164f, _config.EnableCombatAdvisor,
+                202f, _config.EnableCombatAdvisor,
                 v => { _config.EnableCombatAdvisor = v; _config.Save(); });
 
             _moveToggle = AddToggle(scenesCard, "MoveAdvisorToggle",
-                "遥控骰子 / 固定点数多岔路落点期望评分",
-                202f, _config.EnableMoveAdvisor,
+                "遥控骰子 / 固定点数多岔路落点期望评分（含角色专属骰点与地块加成）",
+                240f, _config.EnableMoveAdvisor,
                 v => { _config.EnableMoveAdvisor = v; _config.Save(); });
 
             // =================================================================
@@ -253,6 +259,7 @@ namespace XingShu.Advisor.UI
                 SetToggle(_lockToggle, _config.CopilotLocked);
                 SetToggle(_collapseToggle, _config.CopilotCollapsed);
                 SetToggle(_boardTurnToggle, _config.EnableBoardTurnAdvisor);
+                SetToggle(_targetToggle, _config.EnableTargetAdvisor);
                 SetToggle(_chipToggle, _config.EnableChipAdvisor);
                 SetToggle(_shopToggle, _config.EnableShopAdvisor);
                 SetToggle(_combatToggle, _config.EnableCombatAdvisor);

@@ -8,20 +8,19 @@ using XingShu.Advisor.Protocol;
 namespace XingShu.Advisor.UI
 {
     /// <summary>
-    /// Interactive in-game Tactical Copilot UI ("星枢副驾驶") styled in XingShu r8.93's
-    /// opaque comic-sticker chrome.
-    /// Features:
-    ///   - Persistent throughout matches (mounts onto battleInfo.UIObject on the board, and elevates
-    ///     onto GRoot above modal decision windows during Relic / Shop / Fight / RemoteDice).
-    ///   - 3 interactive tabs: [决策建议] [局势雷达] [快捷控制]
-    ///   - Draggable with persisted normalized position, Lock/Unlock, Collapse-to-1-line-ticker,
-    ///     Scale 70%-145%, and click-to-focus highlight synchronization with NativeHighlightOverlay.
+    /// Redesigned v0.3.0 in-game Tactical Copilot UI ("星枢副驾驶") in XingShu r8.93 comic-sticker style.
+    /// Improvements over v0.2.0:
+    ///   - Hero Identity Sub-Header showing active hero's bespoke profile tag (e.g. "南希露 · 远程狙击").
+    ///   - Probability % badges + horizontal confidence bars on ALL Board-Turn steps AND Popup/TargetSelect rows.
+    ///   - Semantic color-coded 1..6 Dice Landing Radar with accurate 29-LandType tags &amp; effective-step readout.
+    ///   - Smart non-overlapping docking during BattleSelectMonsterWindow target selection so monster cards
+    ///     remain 100% unobstructed.
     /// </summary>
     public sealed class AdvisorCopilotPanel
     {
-        private const float PanelWidth = 316f;
-        private const float HeaderHeight = 34f;
-        private const float TabRowHeight = 26f;
+        private const float PanelWidth = 332f;
+        private const float HeaderHeight = 48f;
+        private const float TabRowHeight = 25f;
         private const float ScreenMargin = 10f;
 
         private readonly AdvisorConfig _config;
@@ -33,8 +32,9 @@ namespace XingShu.Advisor.UI
         private GComponent _root;
         private GComponent _contentLayer;
         private float _panelW = PanelWidth;
-        private float _panelH = 220f;
+        private float _panelH = 240f;
         private bool _dragging;
+        private bool _avoidCenterBand;
         private string _lastRenderSig = "";
         private int _focusedPopupIndex = -1;
         private string _focusedTurnKey = "";
@@ -81,14 +81,15 @@ namespace XingShu.Advisor.UI
                 return;
             }
 
+            // Avoid obstructing center monster-portrait strip when TargetSelect window is open
+            _avoidCenterBand = hasPopup && popupResult.Kind == DecisionKind.TargetSelect;
+
             EnsureAttached(targetHost, elevateAbovePopups ? 960 : 40);
             if (_root == null || _root.isDisposed) return;
             _root.visible = true;
             _root.draggable = !_config.CopilotLocked;
 
             int activeTab = _config.CopilotActiveTab;
-            // When a critical modal popup opens while user was viewing radar, show Decision tab automatically
-            // unless user explicitly opened Quick Controls (tab 2)
             int effectiveTab = (hasPopup && activeTab == 1) ? 0 : activeTab;
 
             string sig = BuildRenderSignature(
@@ -130,11 +131,12 @@ namespace XingShu.Advisor.UI
                 _focusedPopupIndex.ToString(), "|",
                 _focusedTurnKey ?? "", "|",
                 popup != null ? (popup.FrameSignature + ":" + popup.EngineSource + ":" + (popup.Top1?.ActionIndex ?? -1)) : "NP", "|",
-                turn != null ? (turn.Signature + ":" + turn.Headline) : "NT", "|",
+                turn != null ? (turn.Signature + ":" + turn.Headline + ":" + turn.HeroTag) : "NT", "|",
                 sidecarStatus ?? "", "|",
                 recorded.ToString(), "|",
                 _config.ShowNativeBadges ? "1" : "0",
                 _config.EnableBoardTurnAdvisor ? "1" : "0",
+                _config.EnableTargetAdvisor ? "1" : "0",
                 _config.EnableChipAdvisor ? "1" : "0",
                 _config.EnableShopAdvisor ? "1" : "0",
                 _config.EnableCombatAdvisor ? "1" : "0",
@@ -158,16 +160,17 @@ namespace XingShu.Advisor.UI
 
             Color accentColor = ResolvePhaseAccent(popup, turn);
             string phaseBadge = ResolvePhaseLabel(popup, turn);
+            string heroProfileTag = !string.IsNullOrEmpty(turn?.HeroTag) ? turn.HeroTag : "专属角色系数已启用";
 
             if (collapsed)
             {
                 string ticker = popup != null
                     ? (popup.Headline ?? phaseBadge)
                     : (turn?.CompactTicker ?? phaseBadge);
-                if (ticker.Length > 26) ticker = ticker.Substring(0, 25) + "…";
+                if (ticker.Length > 28) ticker = ticker.Substring(0, 27) + "…";
 
-                float w = 316f;
-                float h = HeaderHeight + 4f;
+                float w = PanelWidth;
+                float h = 36f;
                 _panelW = w;
                 _panelH = h;
                 _root.SetSize(w, h);
@@ -180,14 +183,12 @@ namespace XingShu.Advisor.UI
                 return;
             }
 
-            // Expanded panel layout
             float width = PanelWidth;
-            float cursorY = HeaderHeight + 10f;
+            float tabY = HeaderHeight + 9f;
 
-            // Measure & render body into a temporary child so we know exact total height cleanly
             var body = new GComponent { touchable = true };
             body.SetXY(0f, 0f);
-            float bodyY = cursorY + TabRowHeight + 8f;
+            float bodyY = tabY + TabRowHeight + 8f;
 
             if (tab == 0)
             {
@@ -204,7 +205,6 @@ namespace XingShu.Advisor.UI
                 bodyY = RenderControlsTab(body, width, bodyY, sidecarStatus, recordedFrames);
             }
 
-            // Compact footer strip
             float footerY = bodyY + 2f;
             float totalH = footerY + 22f;
 
@@ -216,46 +216,53 @@ namespace XingShu.Advisor.UI
             // 1) Die-cut opaque comic plate background
             AdvisorComicChrome.AddComicPlate(_contentLayer, 0f, 0f, width, totalH, HeaderHeight, accentColor, dieCut: true, corner: 11f);
 
-            // 2) Header title + phase pill + engine tag + micro buttons
-            AdvisorComicChrome.CreateLabel(_contentLayer, 14f, 5f, 16f, 26f, "◆", 14, AdvisorComicChrome.LitGold, bold: true);
-            AdvisorComicChrome.CreateLabel(_contentLayer, 30f, 5f, 82f, 26f, "星枢副驾驶", 13, AdvisorComicChrome.TextPrimary, bold: true);
+            // 2) Two-row Header: Title + Phase Pill + Micro Controls, and Hero Coefficient Identity Strip
+            AdvisorComicChrome.CreateLabel(_contentLayer, 14f, 5f, 16f, 24f, "◆", 14, AdvisorComicChrome.LitGold, bold: true);
+            AdvisorComicChrome.CreateLabel(_contentLayer, 30f, 5f, 82f, 24f, "星枢副驾驶", 13, AdvisorComicChrome.TextPrimary, bold: true);
 
-            float pillW = Mathf.Clamp(phaseBadge.Length * 11f + 14f, 54f, 86f);
-            AdvisorComicChrome.AddComicPill(_contentLayer, 110f, 8f, pillW, 20f, accentColor, AdvisorComicChrome.Ink);
-            Color phaseTxtCol = (accentColor == AdvisorComicChrome.LitGold || accentColor == AdvisorComicChrome.Cyan)
+            float pillW = Mathf.Clamp(phaseBadge.Length * 11f + 14f, 56f, 92f);
+            AdvisorComicChrome.AddComicPill(_contentLayer, 112f, 7f, pillW, 19f, accentColor, AdvisorComicChrome.Ink);
+            Color phaseTxtCol = (accentColor == AdvisorComicChrome.LitGold || accentColor == AdvisorComicChrome.Cyan || accentColor == AdvisorComicChrome.Mint)
                 ? AdvisorComicChrome.TextDarkInk
                 : AdvisorComicChrome.TextPrimary;
-            AdvisorComicChrome.CreateLabel(_contentLayer, 112f, 8f, pillW - 4f, 20f, phaseBadge, 10, phaseTxtCol,
+            AdvisorComicChrome.CreateLabel(_contentLayer, 114f, 7f, pillW - 4f, 19f, phaseBadge, 10, phaseTxtCol,
                 bold: true, align: AlignType.Center, stroke: phaseTxtCol == AdvisorComicChrome.TextDarkInk ? 0f : 1.0f);
 
             if (isOnnx)
             {
-                float ex = 110f + pillW + 4f;
+                float ex = 112f + pillW + 4f;
                 if (ex + 38f < width - 92f)
                 {
-                    AdvisorComicChrome.AddComicPill(_contentLayer, ex, 8f, 38f, 20f, AdvisorComicChrome.SkyDeep, AdvisorComicChrome.Sky);
-                    AdvisorComicChrome.CreateLabel(_contentLayer, ex, 8f, 38f, 20f, "ONNX", 9, AdvisorComicChrome.SkySoft, bold: true, align: AlignType.Center);
+                    AdvisorComicChrome.AddComicPill(_contentLayer, ex, 7f, 38f, 19f, AdvisorComicChrome.SkyDeep, AdvisorComicChrome.Sky);
+                    AdvisorComicChrome.CreateLabel(_contentLayer, ex, 7f, 38f, 19f, "ONNX", 9, AdvisorComicChrome.SkySoft, bold: true, align: AlignType.Center);
                 }
             }
 
-            AddHeaderButtons(width, 7f);
+            AddHeaderButtons(width, 6f);
 
-            // 3) 3 Interactive Mode Tabs
-            AddModeTabs(width, cursorY, tab);
+            // Hero identity sub-strip (shows active hero bespoke weights!)
+            AdvisorComicChrome.AddRoundRect(_contentLayer, 14f, 29f, width - 24f, 18f, AdvisorComicChrome.HeaderSub, 4f);
+            AdvisorComicChrome.CreateLabel(
+                _contentLayer, 20f, 29f, width - 36f, 18f,
+                $"专属策略 · {Truncate(heroProfileTag, 24)}",
+                10, AdvisorComicChrome.CyanSoft, bold: true, stroke: 0.9f);
 
-            // 4) Attach rendered body content
+            // 3) Interactive Mode Tabs
+            AddModeTabs(width, tabY, tab);
+
+            // 4) Body content
             body.SetSize(width, totalH);
             _contentLayer.AddChild(body);
 
             // 5) Footer status bar
-            string foot = $"引擎: {sidecarStatus} · 严格只读";
-            if (foot.Length > 38) foot = foot.Substring(0, 37) + "…";
+            string foot = $"v0.3 · {sidecarStatus} · 严格只读";
+            if (foot.Length > 40) foot = foot.Substring(0, 39) + "…";
             AdvisorComicChrome.CreateLabel(_contentLayer, 14f, footerY, width - 28f, 16f, foot, 10, AdvisorComicChrome.TextMuted, stroke: 0.9f);
         }
 
         private void AddHeaderButtons(float width, float y)
         {
-            float btnH = 21f;
+            float btnH = 20f;
             float closeW = 24f;
             float colW = 24f;
             float lockW = 28f;
@@ -330,14 +337,13 @@ namespace XingShu.Advisor.UI
             float padX = 12f;
             float cardW = width - padX * 2f;
 
-            // Hero Headline Callout
-            AdvisorComicChrome.AddComicCard(body, padX, y, cardW, 38f, AdvisorComicChrome.Face, AdvisorComicChrome.Ink, AdvisorComicChrome.LitGold, 7f);
-            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 3f, cardW - 18f, 18f, popup.Headline ?? "实时决策建议", 12, AdvisorComicChrome.LitGold, bold: true);
-            string sub = string.IsNullOrEmpty(popup.Summary) ? "点击下方选项可在原版界面聚焦定位" : popup.Summary;
-            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 20f, cardW - 18f, 16f, Truncate(sub, 34), 10, AdvisorComicChrome.TextSoft);
-            y += 44f;
+            Color calloutAccent = ResolvePhaseAccent(popup, null);
+            AdvisorComicChrome.AddComicCard(body, padX, y, cardW, 40f, AdvisorComicChrome.Face, AdvisorComicChrome.Ink, calloutAccent, 7f);
+            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 3f, cardW - 18f, 18f, Truncate(popup.Headline ?? "实时决策建议", 28), 12, AdvisorComicChrome.LitGold, bold: true);
+            string sub = string.IsNullOrEmpty(popup.Summary) ? "点击下方选项可在原版界面框选定位" : popup.Summary;
+            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 21f, cardW - 18f, 16f, Truncate(sub, 36), 10, AdvisorComicChrome.TextSoft);
+            y += 45f;
 
-            // Top-3 interactive ranked recommendation cards with probability progress bar
             int count = Math.Min(3, popup.Ranked.Count);
             for (int i = 0; i < count; i++)
             {
@@ -352,30 +358,27 @@ namespace XingShu.Advisor.UI
                     : (isTop ? AdvisorComicChrome.LitGold : (i == 1 ? AdvisorComicChrome.Sky : AdvisorComicChrome.TextMuted));
                 Color face = isFocused ? AdvisorComicChrome.CyanDeep : (isTop ? AdvisorComicChrome.Card : AdvisorComicChrome.Face);
 
-                float cardH = 48f;
+                float cardH = isTop ? 52f : 46f;
                 var rowBtn = new GComponent { touchable = true, opaque = true };
                 rowBtn.SetXY(padX, y);
                 rowBtn.SetSize(cardW, cardH);
 
                 AdvisorComicChrome.AddComicCard(rowBtn, 0f, 0f, cardW, cardH, face, isFocused ? AdvisorComicChrome.Cyan : AdvisorComicChrome.Ink, accent, 7f);
 
-                // Rank badge + Label + %
                 string rankTag = isTop ? "★" : ("#" + (i + 1));
-                AdvisorComicChrome.CreateLabel(rowBtn, 10f, 4f, 22f, 18f, rankTag, 12, accent, bold: true);
+                AdvisorComicChrome.CreateLabel(rowBtn, 10f, 4f, 20f, 18f, rankTag, 12, accent, bold: true);
                 string titleText = rec.Label + (string.IsNullOrEmpty(rec.Badge) ? "" : $" [{rec.Badge}]");
-                AdvisorComicChrome.CreateLabel(rowBtn, 30f, 4f, cardW - 80f, 18f, Truncate(titleText, 22), 12, AdvisorComicChrome.TextPrimary, bold: isTop);
-                AdvisorComicChrome.CreateLabel(rowBtn, cardW - 48f, 4f, 40f, 18f, $"{pct}%", 12, accent, bold: true, align: AlignType.Right);
+                AdvisorComicChrome.CreateLabel(rowBtn, 28f, 4f, cardW - 82f, 18f, Truncate(titleText, 22), 12, AdvisorComicChrome.TextPrimary, bold: isTop);
 
-                // Visual confidence bar
-                float barX = 10f;
-                float barY = 23f;
-                float barW = cardW - 20f;
-                AdvisorComicChrome.AddRoundRect(rowBtn, barX, barY, barW, 5f, AdvisorComicChrome.Header, 2.5f);
-                float fillW = Mathf.Clamp((float)rec.Probability * barW, 4f, barW);
-                AdvisorComicChrome.AddRoundRect(rowBtn, barX, barY, fillW, 5f, accent, 2.5f);
+                // Prominent right-aligned probability badge
+                AdvisorComicChrome.AddComicPill(rowBtn, cardW - 50f, 4f, 42f, 18f, isTop ? AdvisorComicChrome.GoldDeep : AdvisorComicChrome.Header, accent);
+                AdvisorComicChrome.CreateLabel(rowBtn, cardW - 50f, 4f, 42f, 18f, $"{pct}%", 11, accent, bold: true, align: AlignType.Center, stroke: 0.9f);
 
-                // Reason line
-                AdvisorComicChrome.CreateLabel(rowBtn, 10f, 30f, cardW - 18f, 15f, Truncate(rec.Reason ?? "", 34), 10, AdvisorComicChrome.TextSoft);
+                // Confidence bar
+                AdvisorComicChrome.AddProgressBar(rowBtn, 10f, isTop ? 25f : 24f, cardW - 20f, isTop ? 5f : 4f, rec.Probability, accent, AdvisorComicChrome.Header);
+
+                // Reason
+                AdvisorComicChrome.CreateLabel(rowBtn, 10f, isTop ? 33f : 30f, cardW - 18f, 16f, Truncate(rec.Reason ?? "", 36), 10, AdvisorComicChrome.TextSoft);
 
                 rowBtn.onTouchBegin.Add((EventCallback1)(ctx => ctx?.StopPropagation()));
                 rowBtn.onClick.Add((EventCallback1)(ctx =>
@@ -399,38 +402,47 @@ namespace XingShu.Advisor.UI
             float padX = 12f;
             float cardW = width - padX * 2f;
 
-            // 1) Action Queue cards (up to 3)
+            // 1) Action Queue cards with Probability % + Confidence Bars!
             for (int i = 0; i < plan.Steps.Count; i++)
             {
                 var st = plan.Steps[i];
                 string capturedKey = st.NativeTargetKey ?? "";
                 bool isTop = i == 0;
                 bool isFocused = !string.IsNullOrEmpty(capturedKey) && string.Equals(_focusedTurnKey, capturedKey, StringComparison.Ordinal);
+                int pct = (int)Math.Round(st.Probability * 100.0);
 
                 Color accent = st.IsAlert
                     ? AdvisorComicChrome.Crimson
-                    : (isTop ? AdvisorComicChrome.LitGold : (i == 1 ? AdvisorComicChrome.Mint : AdvisorComicChrome.Sky));
+                    : (isFocused ? AdvisorComicChrome.Cyan : (isTop ? AdvisorComicChrome.LitGold : (i == 1 ? AdvisorComicChrome.Mint : AdvisorComicChrome.Sky)));
                 Color face = st.IsAlert
                     ? AdvisorComicChrome.CrimsonDeep
                     : (isFocused ? AdvisorComicChrome.CyanDeep : (isTop ? AdvisorComicChrome.Card : AdvisorComicChrome.Face));
 
-                float cardH = 44f;
+                float cardH = isTop ? 54f : 46f;
                 var cardBtn = new GComponent { touchable = true, opaque = true };
                 cardBtn.SetXY(padX, y);
                 cardBtn.SetSize(cardW, cardH);
 
                 AdvisorComicChrome.AddComicCard(cardBtn, 0f, 0f, cardW, cardH, face, isFocused ? AdvisorComicChrome.Cyan : AdvisorComicChrome.Ink, accent, 7f);
 
-                float badgeW = Mathf.Clamp((st.Badge ?? "建议").Length * 11f + 10f, 48f, 66f);
-                AdvisorComicChrome.AddComicPill(cardBtn, 10f, 5f, badgeW, 17f, accent, AdvisorComicChrome.Ink);
-                Color bTxt = (accent == AdvisorComicChrome.LitGold || accent == AdvisorComicChrome.Mint)
+                float badgeW = Mathf.Clamp((st.Badge ?? "建议").Length * 11f + 10f, 50f, 68f);
+                AdvisorComicChrome.AddComicPill(cardBtn, 10f, 5f, badgeW, 18f, accent, AdvisorComicChrome.Ink);
+                Color bTxt = (accent == AdvisorComicChrome.LitGold || accent == AdvisorComicChrome.Mint || accent == AdvisorComicChrome.Cyan)
                     ? AdvisorComicChrome.TextDarkInk
                     : AdvisorComicChrome.TextPrimary;
-                AdvisorComicChrome.CreateLabel(cardBtn, 10f, 5f, badgeW, 17f, st.Badge ?? "建议", 10, bTxt,
+                AdvisorComicChrome.CreateLabel(cardBtn, 10f, 5f, badgeW, 18f, st.Badge ?? "建议", 10, bTxt,
                     bold: true, align: AlignType.Center, stroke: bTxt == AdvisorComicChrome.TextDarkInk ? 0f : 1.0f);
 
-                AdvisorComicChrome.CreateLabel(cardBtn, 14f + badgeW, 4f, cardW - badgeW - 22f, 18f, Truncate(st.Title ?? "", 22), 11, AdvisorComicChrome.TextPrimary, bold: isTop);
-                AdvisorComicChrome.CreateLabel(cardBtn, 10f, 24f, cardW - 18f, 16f, Truncate(st.Detail ?? "", 34), 10, AdvisorComicChrome.TextSoft);
+                AdvisorComicChrome.CreateLabel(cardBtn, 14f + badgeW, 5f, cardW - badgeW - 68f, 18f, Truncate(st.Title ?? "", 18), 11, AdvisorComicChrome.TextPrimary, bold: isTop);
+
+                // Probability pill on right
+                AdvisorComicChrome.AddComicPill(cardBtn, cardW - 48f, 5f, 40f, 18f, isTop ? AdvisorComicChrome.GoldDeep : AdvisorComicChrome.Header, accent);
+                AdvisorComicChrome.CreateLabel(cardBtn, cardW - 48f, 5f, 40f, 18f, $"{pct}%", 10, accent, bold: true, align: AlignType.Center, stroke: 0.9f);
+
+                // Confidence bar
+                AdvisorComicChrome.AddProgressBar(cardBtn, 10f, isTop ? 27f : 25f, cardW - 20f, isTop ? 4.5f : 3.5f, st.Probability, accent, AdvisorComicChrome.Header);
+
+                AdvisorComicChrome.CreateLabel(cardBtn, 10f, isTop ? 34f : 30f, cardW - 18f, 16f, Truncate(st.Detail ?? "", 36), 10, AdvisorComicChrome.TextSoft);
 
                 cardBtn.onTouchBegin.Add((EventCallback1)(ctx => ctx?.StopPropagation()));
                 cardBtn.onClick.Add((EventCallback1)(ctx =>
@@ -448,46 +460,110 @@ namespace XingShu.Advisor.UI
                 y += cardH + 5f;
             }
 
-            // 2) 1..6 Dice Landing Expectimax Radar strip!
+            // 2) Semantic Color-Coded 1..6 Dice Landing Expectimax Radar!
             if (plan.DiceRadar.Count > 0)
             {
-                AdvisorComicChrome.CreateLabel(body, padX + 2f, y, cardW, 16f, "1–6 点落点速览（★最优 · 红高危）", 10, AdvisorComicChrome.SkySoft, bold: true);
+                bool hasSpeedMod = false;
+                for (int i = 0; i < plan.DiceRadar.Count; i++)
+                {
+                    if (plan.DiceRadar[i].EffectiveSteps != plan.DiceRadar[i].DiceFace) { hasSpeedMod = true; break; }
+                }
+                string radarHdr = hasSpeedMod ? "1–6 点落点速览（含移速修正 · ★最优）" : "1–6 点落点速览（★最优 · 红高危）";
+                AdvisorComicChrome.CreateLabel(body, padX + 2f, y, cardW, 16f, radarHdr, 10, AdvisorComicChrome.SkySoft, bold: true);
                 y += 17f;
 
                 int cols = Math.Min(6, plan.DiceRadar.Count);
                 float gap = 4f;
                 float cellW = (cardW - gap * (cols - 1)) / cols;
-                float cellH = 34f;
+                float cellH = 36f;
 
                 for (int i = 0; i < cols; i++)
                 {
                     var d = plan.DiceRadar[i];
                     float cx = padX + i * (cellW + gap);
-                    Color cellFace = d.IsBest
-                        ? AdvisorComicChrome.GoldDeep
-                        : (d.IsDanger ? AdvisorComicChrome.CrimsonDeep : AdvisorComicChrome.Face);
-                    Color cellBorder = d.IsBest
-                        ? AdvisorComicChrome.LitGold
-                        : (d.IsDanger ? AdvisorComicChrome.Crimson : AdvisorComicChrome.Ink);
-                    Color tagCol = d.IsBest
-                        ? AdvisorComicChrome.LitGold
-                        : (d.IsDanger ? AdvisorComicChrome.CrimsonSoft : AdvisorComicChrome.TextPrimary);
+                    ResolveDiceCellColors(d, out Color cellFace, out Color cellBorder, out Color topCol, out Color tagCol);
 
                     AdvisorComicChrome.AddRoundRect(body, cx, y, cellW, cellH, cellBorder, 6f);
                     AdvisorComicChrome.AddRoundRect(body, cx + 1.5f, y + 1.5f, cellW - 3f, cellH - 3f, cellFace, 4.5f);
-                    string topLine = d.IsBest ? $"{d.DiceFace}★" : $"{d.DiceFace}点";
-                    AdvisorComicChrome.CreateLabel(body, cx, y + 2f, cellW, 14f, topLine, 10, tagCol, bold: true, align: AlignType.Center);
-                    AdvisorComicChrome.CreateLabel(body, cx, y + 16f, cellW, 15f, d.ShortTag, 11, AdvisorComicChrome.TextPrimary, bold: d.IsBest || d.IsDanger, align: AlignType.Center);
+
+                    string topLine = d.IsBest
+                        ? (d.EffectiveSteps != d.DiceFace ? $"{d.DiceFace}★({d.EffectiveSteps})" : $"{d.DiceFace}★")
+                        : (d.EffectiveSteps != d.DiceFace ? $"{d.DiceFace}→{d.EffectiveSteps}" : $"{d.DiceFace}点");
+                    AdvisorComicChrome.CreateLabel(body, cx, y + 2f, cellW, 14f, topLine, d.EffectiveSteps != d.DiceFace ? 9 : 10, topCol, bold: true, align: AlignType.Center);
+                    AdvisorComicChrome.CreateLabel(body, cx, y + 17f, cellW, 16f, d.ShortTag, 11, tagCol, bold: d.IsBest || d.IsDanger || d.ShortTag != "普", align: AlignType.Center);
                 }
                 y += cellH + 6f;
             }
 
-            // 3) Compact hand & build strip
+            // 3) Compact hand & gold strip
             AdvisorComicChrome.AddRoundRect(body, padX, y, cardW, 22f, AdvisorComicChrome.Header, 6f);
-            AdvisorComicChrome.CreateLabel(body, padX + 8f, y + 2f, cardW - 16f, 18f, Truncate(plan.HandComposition ?? "", 36), 10, AdvisorComicChrome.MintSoft);
+            AdvisorComicChrome.CreateLabel(body, padX + 8f, y + 2f, cardW - 16f, 18f, Truncate(plan.HandComposition ?? "", 38), 10, AdvisorComicChrome.MintSoft);
             y += 26f;
 
             return y;
+        }
+
+        private static void ResolveDiceCellColors(
+            DiceCellSummary d,
+            out Color face,
+            out Color border,
+            out Color topCol,
+            out Color tagCol)
+        {
+            if (d.IsBest)
+            {
+                face = AdvisorComicChrome.GoldDeep;
+                border = AdvisorComicChrome.LitGold;
+                topCol = AdvisorComicChrome.LitGold;
+                tagCol = AdvisorComicChrome.TextPrimary;
+                return;
+            }
+            if (d.IsDanger)
+            {
+                face = AdvisorComicChrome.CrimsonDeep;
+                border = AdvisorComicChrome.Crimson;
+                topCol = AdvisorComicChrome.CrimsonSoft;
+                tagCol = AdvisorComicChrome.CrimsonSoft;
+                return;
+            }
+            switch (d.ShortTag)
+            {
+                case "筹":
+                case "动":
+                    face = AdvisorComicChrome.AmberDeep;
+                    border = AdvisorComicChrome.Amber;
+                    topCol = AdvisorComicChrome.AmberSoft;
+                    tagCol = AdvisorComicChrome.LitGold;
+                    return;
+                case "商":
+                case "抽":
+                case "币":
+                case "礼":
+                    face = AdvisorComicChrome.CyanDeep;
+                    border = AdvisorComicChrome.Cyan;
+                    topCol = AdvisorComicChrome.CyanSoft;
+                    tagCol = AdvisorComicChrome.TextPrimary;
+                    return;
+                case "医":
+                    face = AdvisorComicChrome.MintDeep;
+                    border = AdvisorComicChrome.Mint;
+                    topCol = AdvisorComicChrome.MintSoft;
+                    tagCol = AdvisorComicChrome.MintSoft;
+                    return;
+                case "事":
+                case "传":
+                    face = AdvisorComicChrome.SkyDeep;
+                    border = AdvisorComicChrome.Sky;
+                    topCol = AdvisorComicChrome.SkySoft;
+                    tagCol = AdvisorComicChrome.SkySoft;
+                    return;
+                default:
+                    face = AdvisorComicChrome.Face;
+                    border = AdvisorComicChrome.Ink;
+                    topCol = AdvisorComicChrome.TextSoft;
+                    tagCol = AdvisorComicChrome.TextMuted;
+                    return;
+            }
         }
 
         private float RenderRadarTab(GComponent body, float width, float y, BoardTurnPlan plan)
@@ -501,11 +577,10 @@ namespace XingShu.Advisor.UI
                 return y + 40f;
             }
 
-            // Build & team summary card
-            AdvisorComicChrome.AddComicCard(body, padX, y, cardW, 40f, AdvisorComicChrome.Face, AdvisorComicChrome.Ink, AdvisorComicChrome.Cyan, 7f);
-            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 3f, cardW - 18f, 17f, Truncate(plan.BuildSummary ?? "", 34), 11, AdvisorComicChrome.TextPrimary, bold: true);
-            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 21f, cardW - 18f, 16f, Truncate(plan.TeamSummary ?? "", 34), 10, AdvisorComicChrome.SkySoft);
-            y += 46f;
+            AdvisorComicChrome.AddComicCard(body, padX, y, cardW, 42f, AdvisorComicChrome.Face, AdvisorComicChrome.Ink, AdvisorComicChrome.Cyan, 7f);
+            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 3f, cardW - 18f, 17f, Truncate(plan.BuildSummary ?? "", 36), 11, AdvisorComicChrome.TextPrimary, bold: true);
+            AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 22f, cardW - 18f, 16f, Truncate(plan.TeamSummary ?? "", 36), 10, AdvisorComicChrome.SkySoft);
+            y += 47f;
 
             AdvisorComicChrome.CreateLabel(body, padX + 2f, y, cardW, 16f, "场上怪物威胁与 1d6 击飞率雷达", 10, AdvisorComicChrome.AmberSoft, bold: true);
             y += 18f;
@@ -526,18 +601,19 @@ namespace XingShu.Advisor.UI
                     : (m.IsDanger ? AdvisorComicChrome.Crimson : AdvisorComicChrome.Sky);
                 Color face = m.IsDanger ? AdvisorComicChrome.CrimsonDeep : AdvisorComicChrome.Face;
 
-                AdvisorComicChrome.AddComicCard(body, padX, y, cardW, 36f, face, AdvisorComicChrome.Ink, accent, 6f);
+                AdvisorComicChrome.AddComicCard(body, padX, y, cardW, 38f, face, AdvisorComicChrome.Ink, accent, 6f);
                 string distTxt = m.DistanceSteps < 90 ? $"{m.DistanceSteps}格" : "远";
                 string top = $"{Truncate(m.Name, 9)} · {distTxt} · {m.Hp}/{m.MaxHp}血";
-                AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 2f, cardW - 72f, 16f, top, 11, AdvisorComicChrome.TextPrimary, bold: true);
+                AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 3f, cardW - 72f, 16f, top, 11, AdvisorComicChrome.TextPrimary, bold: true);
 
                 AdvisorComicChrome.AddComicPill(body, padX + cardW - 56f, y + 4f, 48f, 16f, accent, AdvisorComicChrome.Ink);
                 Color tcol = accent == AdvisorComicChrome.Mint ? AdvisorComicChrome.TextDarkInk : AdvisorComicChrome.TextPrimary;
                 AdvisorComicChrome.CreateLabel(body, padX + cardW - 56f, y + 4f, 48f, 16f, m.Tag, 9, tcol, bold: true, align: AlignType.Center, stroke: tcol == AdvisorComicChrome.TextDarkInk ? 0f : 0.9f);
 
-                string sub = $"攻{m.Atk} 防{m.Def} · 击飞 {m.KillProb * 100.0:0.#}% · 反击险 {m.CounterKoRisk * 100.0:0.#}%";
-                AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 19f, cardW - 18f, 15f, sub, 10, AdvisorComicChrome.TextSoft);
-                y += 40f;
+                string cntTag = m.CanCounter ? "会反击" : "免反";
+                string sub = $"攻{m.Atk} 防{m.Def}({cntTag}) · 击飞 {m.KillProb * 100.0:0.#}% · 险 {m.CounterKoRisk * 100.0:0.#}%";
+                AdvisorComicChrome.CreateLabel(body, padX + 10f, y + 20f, cardW - 18f, 15f, sub, 10, AdvisorComicChrome.TextSoft);
+                y += 42f;
             }
 
             return y;
@@ -549,18 +625,18 @@ namespace XingShu.Advisor.UI
             float cardW = width - padX * 2f;
             float gap = 6f;
             float colW = (cardW - gap) * 0.5f;
-            float btnH = 28f;
+            float btnH = 26f;
 
             var toggles = new (string label, bool val, Action toggle)[]
             {
-                ("原生徽章", _config.ShowNativeBadges, () => { _config.ShowNativeBadges = !_config.ShowNativeBadges; _config.Save(); }),
+                ("框选与概率", _config.ShowNativeBadges, () => { _config.ShowNativeBadges = !_config.ShowNativeBadges; _config.Save(); }),
                 ("主回合建议", _config.EnableBoardTurnAdvisor, () => { _config.EnableBoardTurnAdvisor = !_config.EnableBoardTurnAdvisor; _config.Save(); }),
+                ("目标指定推荐", _config.EnableTargetAdvisor, () => { _config.EnableTargetAdvisor = !_config.EnableTargetAdvisor; _config.Save(); }),
                 ("筹码推荐", _config.EnableChipAdvisor, () => { _config.EnableChipAdvisor = !_config.EnableChipAdvisor; _config.Save(); }),
                 ("商店推荐", _config.EnableShopAdvisor, () => { _config.EnableShopAdvisor = !_config.EnableShopAdvisor; _config.Save(); }),
                 ("战斗推演", _config.EnableCombatAdvisor, () => { _config.EnableCombatAdvisor = !_config.EnableCombatAdvisor; _config.Save(); }),
                 ("遥控选路", _config.EnableMoveAdvisor, () => { _config.EnableMoveAdvisor = !_config.EnableMoveAdvisor; _config.Save(); }),
                 ("ONNX侧车", _config.EnableOnnxSidecar, () => { _config.EnableOnnxSidecar = !_config.EnableOnnxSidecar; _config.Save(); }),
-                ("脱敏录制", _config.RecordDecisionFrames, () => { _config.RecordDecisionFrames = !_config.RecordDecisionFrames; _config.Save(); }),
             };
 
             for (int i = 0; i < toggles.Length; i++)
@@ -576,7 +652,7 @@ namespace XingShu.Advisor.UI
                 Color txt = item.val ? AdvisorComicChrome.MintSoft : AdvisorComicChrome.TextMuted;
                 string cap = $"{item.label} · {(item.val ? "开" : "关")}";
 
-                AdvisorComicChrome.CreateComicButton(body, bx, by, colW, btnH, cap, 11, face, txt, border, () =>
+                AdvisorComicChrome.CreateComicButton(body, bx, by, colW, btnH, cap, 10, face, txt, border, () =>
                 {
                     item.toggle();
                     ForceRefresh();
@@ -585,19 +661,18 @@ namespace XingShu.Advisor.UI
 
             y += 4 * (btnH + 5f) + 4f;
 
-            // Scale presets & utility actions
-            AdvisorComicChrome.CreateComicButton(body, padX, y, colW, 27f, "重连 ONNX 侧车", 11,
+            AdvisorComicChrome.CreateComicButton(body, padX, y, colW, 26f, "重连 ONNX 侧车", 10,
                 AdvisorComicChrome.SkyDeep, AdvisorComicChrome.SkySoft, AdvisorComicChrome.Sky,
                 () => { _onReconnectSidecar?.Invoke(); ForceRefresh(); }, corner: 6f);
 
-            AdvisorComicChrome.CreateComicButton(body, padX + colW + gap, y, colW, 27f, "重置浮窗位置", 11,
+            AdvisorComicChrome.CreateComicButton(body, padX + colW + gap, y, colW, 26f, "重置浮窗位置", 10,
                 AdvisorComicChrome.ButtonIdle, AdvisorComicChrome.TextPrimary, AdvisorComicChrome.Ink,
                 () => { _config.ResetCopilotLayout(); ForceRefresh(); }, corner: 6f);
-            y += 33f;
+            y += 32f;
 
-            string info = $"侧车: {sidecarStatus} · 已录 {recordedFrames} 帧";
+            string info = $"录制: {(_config.RecordDecisionFrames ? "开" : "关")} ({recordedFrames}帧) · {sidecarStatus}";
             AdvisorComicChrome.AddRoundRect(body, padX, y, cardW, 22f, AdvisorComicChrome.Header, 6f);
-            AdvisorComicChrome.CreateLabel(body, padX + 8f, y + 2f, cardW - 16f, 18f, Truncate(info, 36), 10, AdvisorComicChrome.TextSoft);
+            AdvisorComicChrome.CreateLabel(body, padX + 8f, y + 2f, cardW - 16f, 18f, Truncate(info, 38), 10, AdvisorComicChrome.TextSoft);
             y += 26f;
 
             return y;
@@ -609,6 +684,7 @@ namespace XingShu.Advisor.UI
             {
                 switch (popup.Kind)
                 {
+                    case DecisionKind.TargetSelect: return AdvisorComicChrome.Amber;
                     case DecisionKind.ChipSelect: return AdvisorComicChrome.LitGold;
                     case DecisionKind.ShopBuy: return AdvisorComicChrome.Cyan;
                     case DecisionKind.FightDefendDodge:
@@ -627,6 +703,7 @@ namespace XingShu.Advisor.UI
             {
                 switch (popup.Kind)
                 {
+                    case DecisionKind.TargetSelect: return "目标选择";
                     case DecisionKind.ChipSelect: return "筹码三选一";
                     case DecisionKind.ShopBuy: return "商店购牌";
                     case DecisionKind.FightDefendDodge: return "防闪推演";
@@ -680,6 +757,20 @@ namespace XingShu.Advisor.UI
             float availH = Math.Max(0f, _hostContainer.height - effH - ScreenMargin * 2f);
             float x = ScreenMargin + Mathf.Clamp01(_config.CopilotPosX) * availW;
             float y = ScreenMargin + Mathf.Clamp01(_config.CopilotPosY) * availH;
+
+            // When BattleSelectMonsterWindow is open, temporarily park panel neatly at bottom-right
+            // or upper-right corner if it would overlap the horizontal monster strip (20%..62% height).
+            if (_avoidCenterBand && _hostContainer.height >= 640f)
+            {
+                float bandTop = _hostContainer.height * 0.21f;
+                float bandBot = _hostContainer.height * 0.61f;
+                if (y < bandBot && (y + effH) > bandTop)
+                {
+                    float bottomSafeY = Math.Min(_hostContainer.height - effH - ScreenMargin, bandBot + 8f);
+                    y = Math.Max(ScreenMargin, bottomSafeY);
+                }
+            }
+
             _root.SetXY(x, y);
         }
 

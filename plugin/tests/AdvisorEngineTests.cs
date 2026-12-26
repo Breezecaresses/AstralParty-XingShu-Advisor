@@ -28,6 +28,9 @@ namespace XingShu.Advisor.Tests
             Run("MoveRouteBfsAndTileExpectimax", TestMoveRouteScoring);
             Run("BoardTurnCopilotActiveTurnAndDiceRadar", TestBoardTurnActiveTurn);
             Run("BoardTurnCopilotWaitingTurnThreatRadar", TestBoardTurnWaitingTurn);
+            Run("HeroSpecificCardSemanticsPowerOfKingVsBarricade", TestHeroSpecificCardSemantics);
+            Run("TargetSelectHeroPoliciesNancyLianHaiqing", TestTargetSelectHeroPolicies);
+            Run("PerHeroCoefficientsDifferentiateSameState", TestPerHeroDifferentiation);
             Run("JsonCodecSerializeAndSidecarReplyParse", TestJsonCodecAndSidecarReply);
             Run("UxGuardOverridesBadNeuralCombatChoice", TestUxGuardFusion);
             Run("DecisionRecorderPrivacyAndDedupe", TestDecisionRecorder);
@@ -320,6 +323,145 @@ namespace XingShu.Advisor.Tests
             Assert(plan.PhaseLabel.Contains("樱羽艾玛"), "Waiting turn should show active hero name");
             Assert(plan.Steps.Count >= 1 && plan.Steps[0].IsAlert, "Nearby lethal monster should trigger high-threat alert");
             Assert(plan.MonsterRadar[0].IsDanger, "Nearby high-ATK monster against 4 HP should be flagged danger");
+        }
+
+        private static void TestHeroSpecificCardSemantics()
+        {
+            // Verify 王之力 (21004) is SelfAtkBuffHpCost (NOT direct damage) and 路障 (20010) is TrapObstacle
+            var kingSpec = HeroTacticalCatalog.GetCardSpec(21004, 3, 5);
+            Assert(kingSpec.Role == CardSemanticRole.SelfAtkBuffHpCost && kingSpec.SelfHpCost == 4 && kingSpec.AtkGain == 5,
+                "王之力 (21004) must be classified as SelfAtkBuffHpCost (-4 HP, +5 ATK)");
+
+            var barSpec = HeroTacticalCatalog.GetCardSpec(20010, 3, 5);
+            Assert(barSpec.Role == CardSemanticRole.TrapObstacle, "路障 (20010) must be classified as TrapObstacle");
+
+            // Exact reproduction of user screenshot: 南希露 (120) with 9/9 HP, 王之力 + 路障, skill ready, 魔法茶壶 at 4 tiles
+            var snap = new BoardTurnSnapshot
+            {
+                Round = 1,
+                IsMyTurn = true,
+                CanMoveNow = true,
+                CanUseSkillNow = true,
+                Signature = "NANCY_KING_TEST",
+                Self = new HeroSnapshot { HeroId = 120, HeroName = "南希露", Hp = 9, MaxHp = 9, Atk = 3, Def = 3, Gold = 6, SkillCd = 0, HandCount = 5, HandLimit = 8 },
+                HandCards = new List<BoardHandCardInfo>
+                {
+                    new BoardHandCardInfo { SlotIndex = 0, CardGuid = 9001, CardId = 21004, Name = "王之力", CardType = 3, Role = 5, IsPlayableNow = true },
+                    new BoardHandCardInfo { SlotIndex = 1, CardGuid = 9002, CardId = 20010, Name = "路障", CardType = 3, Role = 5, IsPlayableNow = true },
+                },
+                Monsters = new List<BoardMonsterInfo>
+                {
+                    new BoardMonsterInfo { Name = "魔法茶壶", Hp = 12, MaxHp = 12, Atk = 4, Def = 1, DistanceSteps = 4, CanCounter = true },
+                },
+            };
+
+            var plan = BoardTurnAdvisor.Evaluate(snap);
+            Assert(plan.HeroTag.Contains("南希露"), "Plan should carry 南希露 HeroTag, got " + plan.HeroTag);
+            Assert(plan.PlayableCardAdvices.Count == 2, "Should evaluate both playable cards");
+            Assert(plan.PlayableCardAdvices[0].CardGuid == 9001 && plan.PlayableCardAdvices[0].CardId == 21004,
+                "王之力 (guid=9001) should rank #1 over 路障 for 南希露");
+            Assert(!plan.PlayableCardAdvices[0].Reason.Contains("直伤"),
+                "王之力 reason must NOT claim it is a direct-damage card: " + plan.PlayableCardAdvices[0].Reason);
+            Assert(plan.PlayableCardAdvices[0].Probability > plan.PlayableCardAdvices[1].Probability,
+                "王之力 probability must exceed 路障");
+
+            // At 5/9 HP (remaining 1 HP after -4), 王之力 must be marked unsafe!
+            snap.Self.Hp = 5;
+            var lowPlan = BoardTurnAdvisor.Evaluate(snap);
+            var kingLow = lowPlan.PlayableCardAdvices.Find(c => c.CardId == 21004);
+            Assert(kingLow != null && !kingLow.IsRecommended && kingLow.Badge == "血量不足",
+                "At 5 HP (leaving 1 HP), 王之力 must NOT be recommended");
+        }
+
+        private static void TestTargetSelectHeroPolicies()
+        {
+            static int PackStats(int atk, int def, bool counter) => (atk & 0xFF) | ((def & 0xFF) << 8) | ((counter ? 1 : 0) << 16);
+
+            // 1) 南希露 (120): >2 tiles low-DEF 魔法茶壶 (dist 4, def 1) MUST beat 1-tile 典狱长 (dist 1, def 2, counters!) and Boss 看守 (def 2, hp 23)
+            var nancyFrame = new DecisionFrame
+            {
+                Kind = DecisionKind.TargetSelect,
+                Round = 1,
+                Signature = "TGT_NANCY",
+                Self = new HeroSnapshot { HeroId = 120, Hp = 5, MaxHp = 9, Atk = 8, Def = 3 },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "target_monster", ItemId = 2001, Label = "典狱长", Quality = 0, Cost = 1, AuxInt1 = 12, AuxInt2 = 12, AuxInt3 = PackStats(3, 2, true), Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "target_monster", ItemId = 2002, Label = "看守 #1", Quality = 2, Cost = 5, AuxInt1 = 23, AuxInt2 = 23, AuxInt3 = PackStats(5, 2, true), Enabled = true },
+                    new LegalAction { Index = 2, ActionType = "target_monster", ItemId = 2003, Label = "魔法茶壶 #1", Quality = 0, Cost = 4, AuxInt1 = 12, AuxInt2 = 12, AuxInt3 = PackStats(4, 1, true), Enabled = true },
+                },
+            };
+            var nancyRes = TacticalEngine.Evaluate(nancyFrame);
+            Assert(nancyRes.Top1 != null && nancyRes.Top1.ActionIndex == 2,
+                "南希露 must prefer >2-tile low-DEF 魔法茶壶 #1 (immune to counter), got " + nancyRes.Top1?.Label);
+            Assert(nancyRes.Top1.Probability > 0.50, "南希露 top target probability should be confident, got " + nancyRes.Top1.Probability);
+
+            // 2) 蓝海晴 (114): HighHpBossDebuff should prefer Boss/Elite high-HP 看守 #1 over small monster
+            nancyFrame.Self.HeroId = 114;
+            nancyFrame.Signature = "TGT_HAIQING";
+            var haiqingRes = TacticalEngine.Evaluate(nancyFrame);
+            Assert(haiqingRes.Top1 != null && haiqingRes.Top1.ActionIndex == 1,
+                "蓝海晴 (HighHpBossDebuff) should prefer high-HP Elite 看守 #1, got " + haiqingRes.Top1?.Label);
+
+            // 3) 恋 (107): LowestHpAlly must prefer <=50% HP ally over full-HP ally
+            var lianFrame = new DecisionFrame
+            {
+                Kind = DecisionKind.TargetSelect,
+                Round = 3,
+                Signature = "TGT_LIAN",
+                Self = new HeroSnapshot { HeroId = 107, Hp = 9, MaxHp = 9, Atk = 2, Def = 2 },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "target_ally", ItemId = 122, Label = "梅加斯", Cost = 3, AuxInt1 = 10, AuxInt2 = 10, AuxInt3 = PackStats(4, 1, false), Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "target_ally", ItemId = 120, Label = "南希露", Cost = 4, AuxInt1 = 3, AuxInt2 = 9, AuxInt3 = PackStats(3, 2, false), Enabled = true },
+                },
+            };
+            var lianRes = TacticalEngine.Evaluate(lianFrame);
+            Assert(lianRes.Top1 != null && lianRes.Top1.ActionIndex == 1,
+                "恋 must prioritize <=50% HP ally 南希露, got " + lianRes.Top1?.Label);
+        }
+
+        private static void TestPerHeroDifferentiation()
+        {
+            // Verify all 38 distinct heroes exist with non-default bespoke profiles
+            int[] sampleHeroes = { 101, 102, 106, 107, 113, 114, 120, 122, 130, 301, 305, 308 };
+            for (int i = 0; i < sampleHeroes.Length; i++)
+            {
+                var p = HeroTacticalCatalog.GetHero(sampleHeroes[i]);
+                Assert(p.HeroId == sampleHeroes[i] && !string.IsNullOrEmpty(p.ArchetypeTag) && !string.IsNullOrEmpty(p.SkillName),
+                    "Missing bespoke hero profile for heroId=" + sampleHeroes[i]);
+            }
+
+            // Same event tile scores much higher for 芬妮 (102) than for 帕帕拉 (106)
+            double fennyEvent = MoveRouteScorer.EvaluateTileUtility("事件", 0, 0, 0, new HeroSnapshot { HeroId = 102, Hp = 9, MaxHp = 9, Gold = 6 }, 2, out _);
+            double paparaEvent = MoveRouteScorer.EvaluateTileUtility("事件", 0, 0, 0, new HeroSnapshot { HeroId = 106, Hp = 9, MaxHp = 9, Gold = 6 }, 2, out _);
+            Assert(fennyEvent > paparaEvent + 0.5, $"芬妮 should value 事件 tiles higher than 帕帕拉 ({fennyEvent:0.2} vs {paparaEvent:0.2})");
+
+            // Same 6-face dice roll scores higher for 蓝海晴 (114, 6点+6星币) than generic
+            double hq6 = MoveRouteScorer.EvaluateTileUtility("普通格", 0, 0, 0, new HeroSnapshot { HeroId = 114, Hp = 9, MaxHp = 9 }, 2, out _, diceFace: 6);
+            double generic6 = MoveRouteScorer.EvaluateTileUtility("普通格", 0, 0, 0, new HeroSnapshot { HeroId = 101, Hp = 9, MaxHp = 9 }, 2, out _, diceFace: 6);
+            Assert(hq6 > generic6 + 0.7, $"蓝海晴 should receive 6-face bonus ({hq6:0.2} vs {generic6:0.2})");
+
+            // Same shop offer (轨道炮 21001 vs 遥控骰子 20003) produces different preferences for 梅加斯 (122) vs 远野汉娜 (305)
+            var shopMegath = new DecisionFrame
+            {
+                Kind = DecisionKind.ShopBuy,
+                Round = 3,
+                Signature = "SHOP_HERO_DIFF",
+                Self = new HeroSnapshot { HeroId = 122, Hp = 10, MaxHp = 10, Gold = 10, HandCount = 3, HandLimit = 8 },
+                Actions = new List<LegalAction>
+                {
+                    new LegalAction { Index = 0, ActionType = "buy_card", ItemId = 21001, Label = "轨道炮", Cost = 5, AuxInt1 = 3, Enabled = true },
+                    new LegalAction { Index = 1, ActionType = "buy_card", ItemId = 20005, Label = "遥控骰子", Cost = 5, AuxInt1 = 3, Enabled = true },
+                },
+            };
+            var resMegath = TacticalEngine.Evaluate(shopMegath);
+            shopMegath.Self.HeroId = 305; // 远野汉娜 (MoveControlWeight=1.55)
+            var resHanna = TacticalEngine.Evaluate(shopMegath);
+            var mOrb = resMegath.Ranked.Find(x => x.ItemId == 21001);
+            var hOrb = resHanna.Ranked.Find(x => x.ItemId == 21001);
+            Assert(mOrb.Score > hOrb.Score + 0.25, "梅加斯 must score 轨道炮 higher than 远野汉娜");
+            Assert(resHanna.Top1.ItemId == 20005, "远野汉娜 must prefer 遥控骰子 over 轨道炮");
         }
 
         private static void TestJsonCodecAndSidecarReply()

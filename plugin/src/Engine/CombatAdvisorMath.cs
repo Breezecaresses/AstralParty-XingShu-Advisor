@@ -246,6 +246,8 @@ namespace XingShu.Advisor.Engine
 
             FightSnapshot ft = frame.Fight ?? new FightSnapshot();
             HeroSnapshot self = frame.Self ?? new HeroSnapshot();
+            HeroTacticalProfile hero = HeroTacticalCatalog.GetHero(self.HeroId);
+            double hpRatio = self.MaxHp > 0 ? (double)self.Hp / self.MaxHp : 1.0;
             var d6 = DiscreteDist.Uniform(1, 6);
 
             // Our attack vs opponent defense
@@ -266,11 +268,10 @@ namespace XingShu.Advisor.Engine
                 counterExpDmg = oppSurvive * counter.ExpectedDamage;
             }
 
-            // Tactical EV: reward kill probability + damage dealt, penalize self KO risk heavily + damage taken
-            double attackEv = ourStrike.KoProbability * 4.2
-                + (ourStrike.ExpectedDamage / Math.Max(1.0, ft.OpponentHp)) * 1.8
-                - selfKoRisk * 6.5
-                - (counterExpDmg / Math.Max(1.0, self.Hp)) * 1.6;
+            // Hero-calibrated tactical EV: aggression scales offensive reward; safety/sweet-spot scales counter risk aversion
+            double safetyMult = hero.HealSafetyWeight * (hpRatio <= hero.HpSweetSpotRatio ? 1.18 : 0.96);
+            double attackEv = (ourStrike.KoProbability * 4.2 + (ourStrike.ExpectedDamage / Math.Max(1.0, ft.OpponentHp)) * 1.8) * hero.CombatAggression
+                - (selfKoRisk * 6.5 + (counterExpDmg / Math.Max(1.0, self.Hp)) * 1.6) * safetyMult;
             double skipEv = 0.85;
 
             bool guardAttack = ourStrike.KoProbability >= 0.999 || (!ft.OpponentCanCounter && ourStrike.ExpectedDamage >= 2.0);
@@ -349,6 +350,7 @@ namespace XingShu.Advisor.Engine
 
             FightSnapshot ft = frame.Fight ?? new FightSnapshot();
             HeroSnapshot self = frame.Self ?? new HeroSnapshot();
+            HeroTacticalProfile hero = HeroTacticalCatalog.GetHero(self.HeroId);
             var d6 = DiscreteDist.Uniform(1, 6);
 
             var recs = new List<ActionRecommendation>(frame.Actions.Count);
@@ -379,7 +381,7 @@ namespace XingShu.Advisor.Engine
                     double dKo = boosted.KoProbability - baseOut.KoProbability;
                     double dDmg = boosted.ExpectedDamage - baseOut.ExpectedDamage;
                     bool playable = act.Enabled && act.Cost <= ft.ResidueCost;
-                    double marginal = dKo * 5.0 + dDmg * 0.45 - Math.Max(0, act.Cost) * 0.25;
+                    double marginal = (dKo * 5.0 + dDmg * 0.45) * hero.CombatAggression - Math.Max(0, act.Cost) * 0.25;
                     if (!playable) marginal = -8.0;
                     if (marginal > bestMarginal) bestMarginal = marginal;
 
@@ -444,7 +446,7 @@ namespace XingShu.Advisor.Engine
                     double dSurv = (1.0 - boosted.KoProbability) - (1.0 - baseOut.KoProbability);
                     double dDmgSaved = baseOut.ExpectedDamage - boosted.ExpectedDamage;
                     bool playable = act.Enabled && act.Cost <= ft.ResidueCost;
-                    double marginal = dSurv * 8.0 + dDmgSaved * 0.65 - Math.Max(0, act.Cost) * 0.28;
+                    double marginal = (dSurv * 8.0 + dDmgSaved * 0.65) * Math.Max(0.85, hero.DefenseReserveWeight) - Math.Max(0, act.Cost) * 0.28;
                     if (!playable) marginal = -8.0;
                     if (marginal > bestMarginal) bestMarginal = marginal;
 

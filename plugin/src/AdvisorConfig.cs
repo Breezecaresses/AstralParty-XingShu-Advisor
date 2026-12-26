@@ -17,6 +17,7 @@ namespace XingShu.Advisor
         public bool ShowHud { get; set; } = true;
         public bool ShowNativeBadges { get; set; } = true;
         public bool EnableBoardTurnAdvisor { get; set; } = true;
+        public bool EnableTargetAdvisor { get; set; } = true;
         public bool EnableChipAdvisor { get; set; } = true;
         public bool EnableShopAdvisor { get; set; } = true;
         public bool EnableCombatAdvisor { get; set; } = true;
@@ -53,6 +54,7 @@ namespace XingShu.Advisor
             ShowHud = _store.GetBool("show_hud", true);
             ShowNativeBadges = _store.GetBool("show_native_badges", true);
             EnableBoardTurnAdvisor = _store.GetBool("enable_board_turn", true);
+            EnableTargetAdvisor = _store.GetBool("enable_target", true);
             EnableChipAdvisor = _store.GetBool("enable_chip", true);
             EnableShopAdvisor = _store.GetBool("enable_shop", true);
             EnableCombatAdvisor = _store.GetBool("enable_combat", true);
@@ -87,6 +89,7 @@ namespace XingShu.Advisor
                 _store.SetBool("show_hud", ShowHud);
                 _store.SetBool("show_native_badges", ShowNativeBadges);
                 _store.SetBool("enable_board_turn", EnableBoardTurnAdvisor);
+                _store.SetBool("enable_target", EnableTargetAdvisor);
                 _store.SetBool("enable_chip", EnableChipAdvisor);
                 _store.SetBool("enable_shop", EnableShopAdvisor);
                 _store.SetBool("enable_combat", EnableCombatAdvisor);
@@ -124,6 +127,7 @@ namespace XingShu.Advisor
             ShowHud = true;
             ShowNativeBadges = true;
             EnableBoardTurnAdvisor = true;
+            EnableTargetAdvisor = true;
             EnableChipAdvisor = true;
             EnableShopAdvisor = true;
             EnableCombatAdvisor = true;

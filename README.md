@@ -22,20 +22,22 @@ AstralParty-XingShu-Advisor/
 │   │   │   ├── AdvisorTcpClient.cs # 非阻塞后台 Socket 客户端（127.0.0.1:47820，断线无缝回退 Phase 1）
 │   │   │   └── DecisionRecorder.cs # 可选脱敏本地帧记录器（默认关闭，零 UID/昵称/房间号）
 │   │   ├── Engine/
-│   │   │   ├── ChipPriorCatalog.cs # 筹码三选一实测先验 + 流派协同 + 刷新期望评估
+│   │   │   ├── HeroTacticalCatalog.cs # 全 38 名角色专属战术系数矩阵与 50+ 效果牌精确语义定义
+│   │   │   ├── TargetSelectScorer.cs  # 技能/卡牌指定目标推荐（选怪/选队友框选 + 概率，含南希露远程免反击等专属策略）
+│   │   │   ├── ChipPriorCatalog.cs # 筹码三选一实测先验 + 角色系数 + 流派协同 + 刷新期望评估
 │   │   │   ├── ChipPriorCatalog.Generated.cs # 由 tools/sync_priors_from_api.py 自动生成
-│   │   │   ├── ShopScorer.cs       # 商店购牌性价比、手牌槽位与星币经济评分
+│   │   │   ├── ShopScorer.cs       # 商店购牌性价比、角色经济系数、手牌槽位与精确牌义评分
 │   │   │   ├── CombatAdvisorMath.cs# 精确 1..6 骰子卷积（防/闪存活率、挑战击飞/反击风险、战斗牌边际收益）
-│   │   │   ├── MoveRouteScorer.cs  # 棋盘前向 BFS 与遥控骰/岔路 2 步期望落点评分
-│   │   │   ├── BoardTurnAdvisor.cs # 主回合副驾驶（效果牌出牌时机、主动技能、1–6 点落点雷达、怪物威胁）
-│   │   │   └── TacticalEngine.cs   # Phase 1 规则引擎 + Phase 2 ONNX/UXGuard 融合调度
+│   │   │   ├── MoveRouteScorer.cs  # 29 类官方地块识别 + 棋盘前向 BFS 与角色专属落点期望评分
+│   │   │   ├── BoardTurnAdvisor.cs # 主回合副驾驶（单卡概率、手牌框选、主动技能连招、1–6 点真实地块雷达、怪物威胁）
+│   │   │   └── TacticalEngine.cs   # Phase 1 全角色规则引擎 + Phase 2 ONNX/UXGuard 融合调度
 │   │   ├── Scanners/
-│   │   │   ├── GameStateReader.cs  # 安全只读扫描器（弹窗决策 + 局内主回合实时手牌/棋盘/怪物扫描）
+│   │   │   ├── GameStateReader.cs  # 安全只读扫描器（手牌 Guid 精确匹配、选怪/选队友目标窗口、真实地块类型）
 │   │   │   └── AdvisorRuntimeLoop.cs # ~6.5 Hz 主线程零阻塞循环
 │   │   └── UI/
-│   │       ├── AdvisorComicChrome.cs     # 星枢 PR #13 不透明漫画贴纸渲染原语（白描边/墨线/游戏原版字体）
-│   │       ├── AdvisorCopilotPanel.cs    # 局内「星枢副驾驶」操作界面（决策建议/局势雷达/快捷控制 三页签）
-│   │       ├── NativeHighlightOverlay.cs # FairyGUI 原生控件 Top-K 漫画徽章与聚焦高亮（touchable=false）
+│   │       ├── AdvisorComicChrome.cs     # 星枢 PR #13 漫画贴纸与战术锁敌框选渲染原语
+│   │       ├── AdvisorCopilotPanel.cs    # 局内「星枢副驾驶」操作界面（角色标识条/概率条/29类彩色落点雷达/智能避让）
+│   │       ├── NativeHighlightOverlay.cs # 直挂手牌 com_Card 的旋转框选+概率贴纸 + 目标窗口框选高亮（touchable=false）
 │   │       └── AdvisorSettingsBuilder.cs # 基于 XingShuCenterPluginHost 的双皮肤设置页（毛玻璃/原版 UI 原生适配）
 │   └── tests/AdvisorEngineTests.cs # 纯 C# 单元测试套件
 ├── ml/                             # Phase 2: 离线模仿学习 + Entity-Attention Pointer ONNX + 本地侧车
@@ -62,7 +64,7 @@ AstralParty-XingShu-Advisor/
 
 ### 1. Phase 1：编译并安装 `XingShu.Advisor.dll`
 
-前置：已安装星枢核心引擎 v2（`r8.79+` PC / `preview8.82+` Android），将产物放入游戏目录 `xingshu/plugins/XingShu.Advisor.dll` 即可自动加载，**无需重新编译游戏核心 `__data`**。
+前置：已安装星枢核心引擎 v2（`r8.79+` PC / `preview8.82+` Android），将产物放入游戏目录 `xingshu/plugins/XingShu.Advisor/`（含 `XingShu.Advisor.dll` 与 `plugin.json`）即可自动加载，**无需重新编译游戏核心 `__data`**。
 
 ```powershell
 # 刷新最新全服脱敏角色×筹码先验（可选）
