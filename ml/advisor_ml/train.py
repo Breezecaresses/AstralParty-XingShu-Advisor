@@ -16,7 +16,11 @@ from typing import Any
 import numpy as np
 import onnxruntime as ort
 
-from .extract_server_dataset import build_episodes_from_live_snapshots, build_episodes_from_public_priors
+from .extract_server_dataset import (
+    build_episodes_from_live_snapshots,
+    build_episodes_from_public_priors,
+    load_live_snapshots_jsonl,
+)
 from .model import EntityPointerNet
 from .schema import ACT_DIM, DEFAULT_PRIORS_PATH, MAX_ACTIONS, STATE_DIM, PriorCatalog, encode_decision_frame
 
@@ -250,11 +254,7 @@ def main() -> int:
             if line.strip()
         )
     if args.live_snapshots and args.live_snapshots.exists():
-        snaps = [
-            json.loads(line)
-            for line in args.live_snapshots.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
+        snaps = load_live_snapshots_jsonl(args.live_snapshots)
         episodes.extend(build_episodes_from_live_snapshots(snaps, catalog))
     if not episodes or args.prior_episodes > 0:
         episodes.extend(build_episodes_from_public_priors(catalog, num_episodes=args.prior_episodes))

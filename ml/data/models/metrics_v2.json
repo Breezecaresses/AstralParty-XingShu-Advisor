@@ -1,0 +1,406 @@
+{
+  "schemaVersion": 2,
+  "roleScheme": "P1-P2 Support / P3-P4 DPS",
+  "params": 40033,
+  "wallSeconds": 678.8,
+  "stage0_bc": {
+    "episodes": 220,
+    "steps": 51722,
+    "metrics": {
+      "total_loss": 0.26758,
+      "pi_loss": 0.0,
+      "bc_loss": 0.19147,
+      "v_loss": 0.0767,
+      "entropy": 0.19418,
+      "acc": 0.9247
+    },
+    "perKindAcc": {
+      "ChipSelect": 0.9825,
+      "FightCard": 0.9017,
+      "FightChallenge": 0.9861,
+      "FightDefendDodge": 0.9769,
+      "FillingStation": 1.0,
+      "ForkRoute": 0.8404,
+      "MoveDice": 0.7589,
+      "ShopBuy": 0.8755,
+      "TargetSelect": 0.9398
+    }
+  },
+  "stage1_ppo": [
+    {
+      "iter": 1,
+      "rolloutWinRate": 0.8917,
+      "rolloutAvgDeaths": 0.308,
+      "steps": 32687,
+      "valD3RawWR": 0.9833,
+      "valD3GuardWR": 0.95,
+      "valD3RandGuardWR": 0.825,
+      "valD3GuardDeaths": 0.25,
+      "valD3Brier": 0.0579,
+      "total_loss": 0.13497,
+      "pi_loss": 0.00348,
+      "bc_loss": 0.0556,
+      "v_loss": 0.07727,
+      "entropy": 0.19664,
+      "acc": 0.92275
+    },
+    {
+      "iter": 2,
+      "rolloutWinRate": 0.9,
+      "rolloutAvgDeaths": 0.375,
+      "steps": 33529,
+      "valD3RawWR": 0.9333,
+      "valD3GuardWR": 0.9333,
+      "valD3RandGuardWR": 0.775,
+      "valD3GuardDeaths": 0.4,
+      "valD3Brier": 0.0572,
+      "total_loss": 0.14494,
+      "pi_loss": 0.01008,
+      "bc_loss": 0.05216,
+      "v_loss": 0.08407,
+      "entropy": 0.19466,
+      "acc": 0.92264
+    },
+    {
+      "iter": 3,
+      "rolloutWinRate": 0.925,
+      "rolloutAvgDeaths": 0.325,
+      "steps": 33151,
+      "valD3RawWR": 0.9667,
+      "valD3GuardWR": 0.95,
+      "valD3RandGuardWR": 0.7,
+      "valD3GuardDeaths": 0.25,
+      "valD3Brier": 0.0625,
+      "total_loss": 0.12268,
+      "pi_loss": 0.01673,
+      "bc_loss": 0.04814,
+      "v_loss": 0.05911,
+      "entropy": 0.1871,
+      "acc": 0.92136
+    },
+    {
+      "iter": 4,
+      "rolloutWinRate": 0.925,
+      "rolloutAvgDeaths": 0.25,
+      "steps": 33321,
+      "valD3RawWR": 0.9333,
+      "valD3GuardWR": 0.95,
+      "valD3RandGuardWR": 0.7,
+      "valD3GuardDeaths": 0.28,
+      "valD3Brier": 0.0517,
+      "total_loss": 0.11529,
+      "pi_loss": -0.00227,
+      "bc_loss": 0.04306,
+      "v_loss": 0.07574,
+      "entropy": 0.1762,
+      "acc": 0.92163
+    },
+    {
+      "iter": 5,
+      "rolloutWinRate": 0.925,
+      "rolloutAvgDeaths": 0.367,
+      "steps": 32563,
+      "valD3RawWR": 0.9833,
+      "valD3GuardWR": 0.9667,
+      "valD3RandGuardWR": 0.775,
+      "valD3GuardDeaths": 0.32,
+      "valD3Brier": 0.0259,
+      "total_loss": 0.11637,
+      "pi_loss": 0.01208,
+      "bc_loss": 0.04062,
+      "v_loss": 0.06488,
+      "entropy": 0.17319,
+      "acc": 0.92187
+    },
+    {
+      "iter": 6,
+      "rolloutWinRate": 0.8917,
+      "rolloutAvgDeaths": 0.317,
+      "steps": 33101,
+      "valD3RawWR": 1.0,
+      "valD3GuardWR": 0.95,
+      "valD3RandGuardWR": 0.725,
+      "valD3GuardDeaths": 0.23,
+      "valD3Brier": 0.0497,
+      "total_loss": 0.13248,
+      "pi_loss": 0.00064,
+      "bc_loss": 0.03615,
+      "v_loss": 0.09691,
+      "entropy": 0.17362,
+      "acc": 0.92126
+    },
+    {
+      "iter": 7,
+      "rolloutWinRate": 0.8917,
+      "rolloutAvgDeaths": 0.425,
+      "steps": 32316,
+      "valD3RawWR": 0.9833,
+      "valD3GuardWR": 0.9667,
+      "valD3RandGuardWR": 0.8,
+      "valD3GuardDeaths": 0.23,
+      "valD3Brier": 0.0437,
+      "total_loss": 0.11499,
+      "pi_loss": -0.00043,
+      "bc_loss": 0.03351,
+      "v_loss": 0.08308,
+      "entropy": 0.16837,
+      "acc": 0.92092
+    },
+    {
+      "iter": 8,
+      "rolloutWinRate": 0.8833,
+      "rolloutAvgDeaths": 0.367,
+      "steps": 32663,
+      "valD3RawWR": 0.9333,
+      "valD3GuardWR": 0.9833,
+      "valD3RandGuardWR": 0.825,
+      "valD3GuardDeaths": 0.3,
+      "valD3Brier": 0.0291,
+      "total_loss": 0.12117,
+      "pi_loss": 0.00627,
+      "bc_loss": 0.02991,
+      "v_loss": 0.08614,
+      "entropy": 0.16574,
+      "acc": 0.91887
+    }
+  ],
+  "stage2_ingame_awr": {
+    "used": false,
+    "episodes": 0,
+    "steps": 0
+  },
+  "perKindFinalAcc": {
+    "ChipSelect": 0.9825,
+    "FightCard": 0.9017,
+    "FightChallenge": 0.9861,
+    "FightDefendDodge": 0.9769,
+    "FillingStation": 1.0,
+    "ForkRoute": 0.8404,
+    "MoveDice": 0.7589,
+    "ShopBuy": 0.8755,
+    "TargetSelect": 0.9398
+  },
+  "onnxParity": {
+    "maxValidLogitDiff": 0.00046444,
+    "maxAllLogitDiff": 0.00195312,
+    "maxWinProbDiff": 6e-08,
+    "singleFrameLatencyMs": 0.1337,
+    "modelBytes": 162909
+  },
+  "arena": {
+    "D0_Normal": {
+      "RandomLegal": {
+        "games": 60,
+        "winRate": 0.2,
+        "zeroDeathWinRate": 0.0667,
+        "avgRound": 14.98,
+        "avgClues": 4.0,
+        "avgTeamStar": 2.41,
+        "avgDpsStar": 2.58,
+        "avgTransfers": 6.85,
+        "avgDeaths": 3.37,
+        "valueBrier": 0.25,
+        "bySquad": {
+          "114,107,125,120": 0.2,
+          "101,112,125,122": 0.3,
+          "127,108,120,122": 0.3,
+          "102,103,125,307": 0.1,
+          "126,308,115,120": 0.0,
+          "114,101,122,307": 0.3
+        }
+      },
+      "Phase1RoleHeuristic": {
+        "games": 60,
+        "winRate": 1.0,
+        "zeroDeathWinRate": 1.0,
+        "avgRound": 10.55,
+        "avgClues": 4.62,
+        "avgTeamStar": 2.69,
+        "avgDpsStar": 2.83,
+        "avgTransfers": 5.1,
+        "avgDeaths": 0.0,
+        "valueBrier": 0.25,
+        "bySquad": {
+          "114,107,125,120": 1.0,
+          "101,112,125,122": 1.0,
+          "127,108,120,122": 1.0,
+          "102,103,125,307": 1.0,
+          "126,308,115,120": 1.0,
+          "114,101,122,307": 1.0
+        }
+      },
+      "RL_ONNX_v2_Raw": {
+        "games": 60,
+        "winRate": 1.0,
+        "zeroDeathWinRate": 0.9667,
+        "avgRound": 10.72,
+        "avgClues": 4.38,
+        "avgTeamStar": 2.64,
+        "avgDpsStar": 2.86,
+        "avgTransfers": 5.72,
+        "avgDeaths": 0.03,
+        "valueBrier": 0.0,
+        "bySquad": {
+          "114,107,125,120": 1.0,
+          "101,112,125,122": 1.0,
+          "127,108,120,122": 1.0,
+          "102,103,125,307": 1.0,
+          "126,308,115,120": 1.0,
+          "114,101,122,307": 1.0
+        }
+      },
+      "RL_ONNX_v2_UXGuard": {
+        "games": 60,
+        "winRate": 1.0,
+        "zeroDeathWinRate": 0.95,
+        "avgRound": 10.58,
+        "avgClues": 4.37,
+        "avgTeamStar": 2.64,
+        "avgDpsStar": 2.85,
+        "avgTransfers": 5.6,
+        "avgDeaths": 0.05,
+        "valueBrier": 0.0,
+        "bySquad": {
+          "114,107,125,120": 1.0,
+          "101,112,125,122": 1.0,
+          "127,108,120,122": 1.0,
+          "102,103,125,307": 1.0,
+          "126,308,115,120": 1.0,
+          "114,101,122,307": 1.0
+        }
+      }
+    },
+    "D3_Crazy_Canonical": {
+      "RandomLegal": {
+        "games": 200,
+        "winRate": 0.0,
+        "zeroDeathWinRate": 0.0,
+        "avgRound": 11.45,
+        "avgClues": 1.56,
+        "avgTeamStar": 1.38,
+        "avgDpsStar": 1.53,
+        "avgTransfers": 4.86,
+        "avgDeaths": 6.15,
+        "valueBrier": 0.25,
+        "bySquad": {
+          "114,107,125,120": 0.0,
+          "101,112,125,122": 0.0,
+          "127,108,120,122": 0.0,
+          "102,103,125,307": 0.0,
+          "126,308,115,120": 0.0,
+          "114,101,122,307": 0.0
+        }
+      },
+      "Phase1RoleHeuristic": {
+        "games": 200,
+        "winRate": 0.94,
+        "zeroDeathWinRate": 0.725,
+        "avgRound": 13.04,
+        "avgClues": 4.47,
+        "avgTeamStar": 2.71,
+        "avgDpsStar": 2.92,
+        "avgTransfers": 7.16,
+        "avgDeaths": 0.33,
+        "valueBrier": 0.25,
+        "bySquad": {
+          "114,107,125,120": 0.9118,
+          "101,112,125,122": 0.9118,
+          "127,108,120,122": 1.0,
+          "102,103,125,307": 0.9394,
+          "126,308,115,120": 0.8788,
+          "114,101,122,307": 1.0
+        }
+      },
+      "RL_ONNX_v2_Raw": {
+        "games": 200,
+        "winRate": 0.95,
+        "zeroDeathWinRate": 0.73,
+        "avgRound": 13.45,
+        "avgClues": 4.22,
+        "avgTeamStar": 2.72,
+        "avgDpsStar": 2.92,
+        "avgTransfers": 6.92,
+        "avgDeaths": 0.31,
+        "valueBrier": 0.0572,
+        "bySquad": {
+          "114,107,125,120": 1.0,
+          "101,112,125,122": 0.9412,
+          "127,108,120,122": 1.0,
+          "102,103,125,307": 0.9394,
+          "126,308,115,120": 0.8182,
+          "114,101,122,307": 1.0
+        }
+      },
+      "RL_ONNX_v2_UXGuard": {
+        "games": 200,
+        "winRate": 0.965,
+        "zeroDeathWinRate": 0.755,
+        "avgRound": 13.39,
+        "avgClues": 4.2,
+        "avgTeamStar": 2.74,
+        "avgDpsStar": 2.93,
+        "avgTransfers": 6.91,
+        "avgDeaths": 0.28,
+        "valueBrier": 0.0435,
+        "bySquad": {
+          "114,107,125,120": 1.0,
+          "101,112,125,122": 0.9706,
+          "127,108,120,122": 1.0,
+          "102,103,125,307": 0.9394,
+          "126,308,115,120": 0.9091,
+          "114,101,122,307": 0.9697
+        }
+      }
+    },
+    "D3_Crazy_Random2Sup2Dps": {
+      "RandomLegal": {
+        "games": 100,
+        "winRate": 0.0,
+        "zeroDeathWinRate": 0.0,
+        "avgRound": 11.36,
+        "avgClues": 1.56,
+        "avgTeamStar": 1.32,
+        "avgDpsStar": 1.56,
+        "avgTransfers": 4.71,
+        "avgDeaths": 6.37,
+        "valueBrier": 0.25
+      },
+      "Phase1RoleHeuristic": {
+        "games": 100,
+        "winRate": 0.86,
+        "zeroDeathWinRate": 0.66,
+        "avgRound": 14.12,
+        "avgClues": 4.38,
+        "avgTeamStar": 2.73,
+        "avgDpsStar": 2.9,
+        "avgTransfers": 7.39,
+        "avgDeaths": 0.41,
+        "valueBrier": 0.25
+      },
+      "RL_ONNX_v2_Raw": {
+        "games": 100,
+        "winRate": 0.85,
+        "zeroDeathWinRate": 0.65,
+        "avgRound": 14.12,
+        "avgClues": 4.29,
+        "avgTeamStar": 2.73,
+        "avgDpsStar": 2.92,
+        "avgTransfers": 7.01,
+        "avgDeaths": 0.4,
+        "valueBrier": 0.1302
+      },
+      "RL_ONNX_v2_UXGuard": {
+        "games": 100,
+        "winRate": 0.85,
+        "zeroDeathWinRate": 0.63,
+        "avgRound": 14.34,
+        "avgClues": 4.33,
+        "avgTeamStar": 2.71,
+        "avgDpsStar": 2.9,
+        "avgTransfers": 7.21,
+        "avgDeaths": 0.36,
+        "valueBrier": 0.1245
+      }
+    }
+  }
+}

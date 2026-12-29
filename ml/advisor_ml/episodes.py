@@ -7,6 +7,7 @@ GAE, and Balanced Multi-Kind Training Batch Builder shared by:
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 from pathlib import Path
@@ -20,9 +21,11 @@ from .schema import ACT_DIM_V2, MAX_ACTIONS_V2, PriorCatalog, STATE_DIM_V2, enco
 def save_episodes_jsonl(episodes: list[dict[str, Any]], path: Path | str, append: bool = False) -> int:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    mode = "a" if append else "w"
+    is_gz = p.suffix.lower() == ".gz"
+    mode = "at" if append else "wt"
     count = 0
-    with p.open(mode, encoding="utf-8") as f:
+    opener = gzip.open if is_gz else open
+    with opener(p, mode, encoding="utf-8") as f:
         for ep in episodes:
             f.write(json.dumps(ep, ensure_ascii=False, separators=(",", ":")) + "\n")
             count += 1
@@ -33,8 +36,10 @@ def load_episodes_jsonl(path: Path | str, max_episodes: int = 0) -> list[dict[st
     p = Path(path)
     if not p.exists():
         return []
+    is_gz = p.suffix.lower() == ".gz"
     out: list[dict[str, Any]] = []
-    with p.open("r", encoding="utf-8") as f:
+    opener = gzip.open if is_gz else open
+    with opener(p, "rt", encoding="utf-8") as f:
         for line in f:
             s = line.strip()
             if not s:

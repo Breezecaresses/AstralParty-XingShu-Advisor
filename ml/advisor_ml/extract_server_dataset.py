@@ -16,12 +16,22 @@ or room IDs are ever retained):
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import random
 from pathlib import Path
 from typing import Any
 
 from .schema import DEFAULT_PRIORS_PATH, PriorCatalog
+
+
+def load_live_snapshots_jsonl(path: Path | str) -> list[dict[str, Any]]:
+    p = Path(path)
+    if not p.exists():
+        return []
+    opener = gzip.open if p.suffix.lower() == ".gz" else open
+    with opener(p, "rt", encoding="utf-8") as fh:
+        return [json.loads(line) for line in fh if line.strip()]
 
 
 def build_episodes_from_live_snapshots(
@@ -253,11 +263,7 @@ def main() -> int:
     episodes: list[dict[str, Any]] = []
 
     if args.live_snapshots and args.live_snapshots.exists():
-        snaps = [
-            json.loads(line)
-            for line in args.live_snapshots.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
+        snaps = load_live_snapshots_jsonl(args.live_snapshots)
         live_eps = build_episodes_from_live_snapshots(snaps, catalog)
         print(f"[dataset] Extracted {len(live_eps)} real live-room episodes from {len(snaps)} anonymized snapshots.")
         episodes.extend(live_eps)

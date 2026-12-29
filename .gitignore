@@ -1,4 +1,4 @@
-# Build outputs & binaries (never commit game/plugin binaries or trained large weights)
+# Build outputs & binaries (never commit game/plugin binaries or temporary large weights)
 **/bin/
 **/obj/
 *.dll
@@ -6,10 +6,15 @@
 *.pdb
 *.mdb
 *.apk
-*.onnx
 *.pt
 *.pth
+*.onnx
 *.npz
+
+# Keep released compact pretrained ONNX v2 & weights (<200 KB) tracked so users can run out of the box!
+!ml/data/models/advisor_pointer_v2.onnx
+!ml/data/models/advisor_pointer_v2.npz
+!ml/data/models/metrics_v2.json
 
 # Local databases, logs, secrets, and raw datasets
 *.db
@@ -25,7 +30,16 @@ ml/data/server_*
 ml/data/rep_*
 ml/data/decision_frames*.jsonl
 ml/data/*_episodes*.jsonl
-ml/data/models/
+ml/data/models/*
+
+# Explicitly track curated zero-PII gzip datasets & released pretrained v2 model bundle
+!ml/data/models/
+!ml/data/models/advisor_pointer_v2.onnx
+!ml/data/models/advisor_pointer_v2.npz
+!ml/data/models/metrics_v2.json
+!ml/data/datasets/
+!ml/data/datasets/*.jsonl.gz
+!ml/data/datasets/README.md
 
 # Python & IDE
 __pycache__/

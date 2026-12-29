@@ -360,10 +360,11 @@ class TestAdvisorMlPipeline(unittest.TestCase):
         self.assertTrue({"ChipSelect", "FightChallenge", "FightDefendDodge", "ForkRoute"}.issubset(kinds_seen))
 
         with tempfile.TemporaryDirectory() as td:
-            p = Path(td) / "ep.jsonl"
-            save_episodes_jsonl([ep_d0, ep_d3], p)
-            loaded = load_episodes_jsonl(p)
-            self.assertEqual(len(loaded), 2)
+            for fname in ("ep.jsonl", "ep.jsonl.gz"):
+                p = Path(td) / fname
+                save_episodes_jsonl([ep_d0, ep_d3], p)
+                loaded = load_episodes_jsonl(p)
+                self.assertEqual(len(loaded), 2)
             batch = build_training_tensors(loaded, self.catalog)
             self.assertGreater(batch["state"].shape[0], 30)
             self.assertTrue(np.all(np.isfinite(batch["advantages"])))

@@ -28,11 +28,19 @@ AstralParty-XingShu-Advisor/
 │           ├── OfflinePveSettingsBuilder.cs# 星枢双皮肤 F1 控制面板（一键快速开局 / 手动4席 / 离线自博弈训练器）
 │           ├── OfflineAiDriver.cs          # 严格限定本地82016离线房的全10窗口 AI 托管（直连本地 ONNX v2 侧车）
 │           └── OfflineEpisodeRecorder.cs   # 零 PII 规范 offline_episodes.jsonl 轨迹录制器（直通 train_rl.py）
-├── ml/                             # Phase 2 & 离线 RL：82016 无头模拟器 + Actor-Critic PPO/AWR + ONNX v2 侧车
+├── ml/                             # Phase 2 & 离线 RL：已内置预训练 ONNX v2 模型 + 脱敏训练数据集 + 82016 训练框架
 │   ├── requirements.txt            # numpy / scipy / onnxruntime / protobuf（纯 CPU 训练，无需 PyTorch）
 │   ├── data/
 │   │   ├── catalog_priors.json     # 脱敏全服公开统计先验与词表（无 PII）
-│   │   └── map82016_rules.json     # ZigZag SInt32 精确解码后的 82016 权威规则表（42地块/9怪/31牌/65筹码/38角色）
+│   │   ├── map82016_rules.json     # ZigZag SInt32 精确解码后的 82016 权威规则表（42地块/9怪/31牌/65筹码/38角色）
+│   │   ├── models/                 # 开箱即用预训练权重（无需自己重练！）
+│   │   │   ├── advisor_pointer_v2.onnx # 已训练完成的 40,033 参数 ONNX v2 模型（159 KB，96.5% D3 疯狂胜率）
+│   │   │   ├── advisor_pointer_v2.npz  # 对应 NumPy 训练检查点（支持直接 --eval-only 或二次微调）
+│   │   │   └── metrics_v2.json         # 完整 200 局固定 + 100 局随机未见种子评测报告
+│   │   └── datasets/               # 公开零 PII 压缩训练数据集（可直接用于 BC / AWR 微调）
+│   │       ├── sim_82016_d3_2sup2dps_60eps.jsonl.gz # 60 局 / 14,352 步疯狂 D3 2辅2输出全 9 类决策轨迹 (~1.0 MB)
+│   │       ├── anonymized_live_snapshots.jsonl.gz   # 10,796 条官服脱敏筹码构筑快照 (~159 KB)
+│   │       └── README.md                            # 数据字段规范与微调命令说明
 │   ├── advisor_ml/
 │   │   ├── schema.py               # v1 (32/28/12) + v2 角色分工全 9 类决策编码器 (80/58/16，1-2辅/3-4攻分工+突击门+反击风险)
 │   │   ├── model.py                # EntityPointerActorCriticV2（40,033 参数，策略指针 + 胜率价值双头，纯 Python ONNX Opset 17）
@@ -101,19 +109,22 @@ powershell -ExecutionPolicy Bypass -File .\offline_pve\build.ps1 -DeployLocal
 - **扩展插件 → 离线单机PVE**：在大厅点击「快速开局 (4预设角色)」即可秒进本地零联网 82016；默认预置 4 套实测 97%–100% 疯狂通关的 2 辅 2 输出阵容，支持 4 档难度、全手动 / AI 代打 P2-P4 / 4席 AI 自博弈挂机采集 `ml/data/offline_episodes.jsonl`。
 - **扩展插件 → 战术顾问**：开启「连接本地 Phase 2 ONNX 推理侧车」即可切换至 `advisor_pointer_v2.onnx + UXGuard`。
 
-### 2. 运行本地离线 RL 训练、实机 AWR 微调与推理侧车
+### 2. 开箱即用（免训练直接推理）或基于内置数据集微调
+
+> **开箱即用**：仓库已自带训练完成的 [`ml/data/models/advisor_pointer_v2.onnx`](ml/data/models/advisor_pointer_v2.onnx)（159 KB）、检查点 `advisor_pointer_v2.npz` 以及两份公开零 PII 压缩训练数据集（[`ml/data/datasets/`](ml/data/datasets/README.md)：14,352 步疯狂 D3 全 9 类轨迹 + 10,796 条脱敏官服快照），**clone 下来可直接启动侧车，不需要从零自己练**。
 
 ```powershell
 $env:PYTHONPATH = "$PWD\ml"
 
-# 1) 全流程离线训练（220 局稳健教师 BC + 8 轮 960 局精英回放 PPO + 200固定/100随机疯狂竞技场评测）
-python -m advisor_ml.train_rl --bc-episodes 220 --ppo-iters 8 --ppo-episodes 120 --arena-games 200 --random-stress-games 100 --d-model 64 --v-hid 48
-
-# 2) （可选）导入实机离线插件录制的 offline_episodes.jsonl 执行 Stage 2 AWR 离线微调
-python -m advisor_ml.train_rl --ingame-episodes .\ml\data\offline_episodes.jsonl
-
-# 3) 启动本地 ONNX v2 推理侧车（自动优先加载 advisor_pointer_v2.onnx，支持文件变更热重载）
+# 1) 【开箱即用】直接加载仓库内置的 advisor_pointer_v2.onnx 启动本地推理侧车
 python -m advisor_ml.advisor_server --port 47820
+
+# 2) 【免重练复现】直接用内置检查点复测未见疯狂 D3 种子
+python -m advisor_ml.train_rl --eval-only --arena-games 200 --random-stress-games 100
+
+# 3) （可选）基于仓库内置脱敏轨迹/快照或你自己的实机录制数据继续训练/微调
+python -m advisor_ml.train_rl --ingame-episodes .\ml\data\datasets\sim_82016_d3_2sup2dps_60eps.jsonl.gz
+python -m advisor_ml.train --live-snapshots .\ml\data\datasets\anonymized_live_snapshots.jsonl.gz
 
 # 4) 运行全部 10 项 Python 单测与 C# <-> Python 跨语言 E2E 联调
 python -m unittest discover -s .\ml\tests -v
